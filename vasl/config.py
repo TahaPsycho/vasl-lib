@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 def _env(name: str, default: str) -> str:
@@ -20,6 +20,9 @@ def _env(name: str, default: str) -> str:
 API_ORIGIN = _env("VASL_API_ORIGIN", "https://api2.vasl.social")
 
 #: Official developer API (API keys, `vsk_...`). Gateway sits at host level.
+#: The docs publish ``https://vasl.club/api/v1``, but that host is not serving
+#: (expired certificate, checked 2026-11-26); the shared origin works today.
+#: Override with ``VASL_DEV_BASE`` to follow the documented host.
 DEV_API_BASE = _env("VASL_DEV_BASE", API_ORIGIN + "/api/v1")
 
 #: Internal API used by the web/mobile apps (session JWT).

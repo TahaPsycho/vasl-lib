@@ -3,6 +3,11 @@
 This is the stable, vendor-documented surface: create a key in the app
 (Settings → Account → Developer) or at https://vasl.social/developers.
 
+The published base URL is ``https://vasl.club/api/v1``. As of 2026-11-26 that
+host serves an expired TLS certificate, so :data:`vasl.config.DEV_API_BASE`
+keeps the working ``api2.vasl.social/api/v1`` host; point ``base_url=`` (or
+``VASL_DEV_BASE``) at the documented host once it is reachable.
+
 Two authentication modes exist and they are not interchangeable:
 
 * **Bearer** — level 1 keys. The whole key travels in ``Authorization``.
@@ -49,9 +54,18 @@ class _Resource:
 class SearchResource(_Resource):
     """``/search/*`` — every search needs at least one *anchor* filter.
 
-    Accepted anchors: ``artist``, ``album``, ``genre``, ``tags``, ``uploader``,
-    ``uploaded_after``, ``uploaded_before``. A bare keyword query can be
-    rejected with ``400 query_needs_anchor``.
+    Accepted anchors: ``q`` (free text, 3+ chars, up to 6 terms), ``artist``,
+    ``album``, ``genre``, ``tags``, ``uploader``, ``uploaded_after``,
+    ``uploaded_before``. Without one you get ``400`` listing the options.
+
+    ``/search/tracks`` filters: ``year_from``/``year_to``, ``duration_min``/
+    ``duration_max``, ``bitrate_min``, ``has_lyrics``, ``language``,
+    ``min_plays``/``min_likes``/``min_upvotes``, ``sort`` (``relevance``,
+    ``newest``, ``oldest``, ``plays``, ``likes``), ``fields``, ``limit``,
+    ``page``/``cursor``. ``/search/vasls`` adds ``media`` (image, video, audio,
+    text, poll), ``has_poll``, ``is_revasl``, ``min_views``, ``min_upvotes``.
+
+    ``next_cursor`` is only returned for ``sort="newest"``.
     """
 
     def _search(self, kind: str, **params: Any) -> List[Any]:
@@ -354,23 +368,48 @@ class ChatResource(_Resource):
 
 
 class UploadsResource(_Resource):
-    """``/uploads`` — presigned uploads bounded by level quota."""
+    """``/uploads`` — presigned uploads bounded by level quota.
+
+    Quota is spent at presign, not finalize: taking a URL and abandoning the
+    upload still costs the daily allowance.
+    """
 
     def quota(self) -> Any:
         return self._client._get("/uploads/quota")
 
-    def presign(self, filename: str, mime_type: str, file_size: int) -> Any:
-        return self._client._post(
-            "/uploads/presign",
-            json_body={
-                "filename": filename,
-                "mimeType": mime_type,
-                "fileSize": int(file_size),
-            },
-        )
+    def presign(
+        self, filename: str, mime_type: str, file_size: int, *, legacy: bool = False
+    ) -> Any:
+        """Reserve quota and get an upload URL (``legacy`` = camelCase body)."""
 
-    def finalize(self, key: str) -> Any:
-        return self._client._post("/uploads/finalize", json_body={"key": key})
+        body = {"filename": filename, "file_size": int(file_size)}
+        if legacy:
+            body["mimeType"] = mime_type
+            body["fileSize"] = body.pop("file_size")
+        else:
+            body["mime_type"] = mime_type
+        return self._client._post("/uploads/presign", json_body=body)
+
+    def finalize(self, key: str, *, legacy: bool = False, **fields: Any) -> Any:
+        """Turn a stored object into a file record (``legacy`` = ``key`` body)."""
+
+        body: Dict[str, Any] = {"key" if legacy else "storage_key": key}
+        body.update(fields)
+        return self._client._post("/uploads/finalize", json_body=body)
+
+    def batch(self, files: Iterable[Dict[str, Any]], **extra: Any) -> Any:
+        """``POST /uploads/batch`` — up to 50 entries in one call.
+
+        Requires the ``upload.batch`` grant. Each entry carries its own
+        outcome inside ``results``; the call itself still answers ``200``
+        when one file fails, so inspect the results rather than the status.
+        Each entry is a presign-shaped dict (``filename``, ``mime_type``,
+        ``file_size``).
+        """
+
+        body: Dict[str, Any] = {"files": list(files)}
+        body.update(extra)
+        return self._client._post("/uploads/batch", json_body=body)
 
     def upload(
         self,
@@ -378,9 +417,23 @@ class UploadsResource(_Resource):
         *,
         filename: Optional[str] = None,
         mime_type: Optional[str] = None,
+        name: Optional[str] = None,
+        tags: Optional[Iterable[str]] = None,
+        **finalize_fields: Any,
     ) -> UploadResult:
-        """Full cycle: presign → PUT to storage → finalize."""
+        """Full cycle: presign → PUT to storage → finalize.
 
+        Uses the documented ``snake_case`` contract (``mime_type``,
+        ``file_size``, ``storage_key``) and falls back to the legacy camelCase
+        body if the deployment rejects it. ``name``/``tags`` (plus any extra
+        keyword) are sent to finalize to turn the object into a real vasl.
+        """
+
+        metadata: Dict[str, Any] = dict(finalize_fields)
+        if name is not None:
+            metadata["name"] = name
+        if tags is not None:
+            metadata["tags"] = list(tags)
         return upload_file(
             self._client.transport,
             path_or_bytes,
@@ -388,6 +441,8 @@ class UploadsResource(_Resource):
             finalize_path="/uploads/finalize",
             filename=filename,
             mime_type=mime_type,
+            snake_case=True,
+            metadata=metadata,
         )
 
 

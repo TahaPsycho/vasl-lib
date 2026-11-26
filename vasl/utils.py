@@ -237,17 +237,27 @@ def parse_presign(payload: Any) -> Tuple[Optional[str], Optional[str], Optional[
 
     if not isinstance(payload, dict):
         return None, None, None
-    inner = payload.get("upload") or payload.get("data") or payload
+    envelope = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+    # The developer API answers ``{data: {upload: {url}, storage_key}}``:
+    # the key sits beside ``upload``, not inside it.
+    key = (
+        envelope.get("storage_key")
+        or envelope.get("storageKey")
+        or payload.get("storage_key")
+    )
+    inner = envelope.get("upload") or envelope
     if isinstance(inner, dict) and isinstance(inner.get("upload"), dict):
         inner = inner["upload"]
     if not isinstance(inner, dict):
         return None, None, None
     url = inner.get("uploadUrl") or inner.get("upload_url") or inner.get("url")
-    key = inner.get("key") or inner.get("objectKey") or inner.get("object_key")
+    key = key or inner.get("key") or inner.get("objectKey") or inner.get("object_key")
     public = (
         inner.get("publicUrl")
         or inner.get("public_url")
         or inner.get("cdnUrl")
+        or envelope.get("publicUrl")
+        or envelope.get("public_url")
         or payload.get("publicUrl")
     )
     return url, key, public

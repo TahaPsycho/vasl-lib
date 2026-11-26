@@ -98,7 +98,42 @@ def test_upload_full_cycle():
     assert session.put_calls[0]["url"] == "https://storage.example/put"
     assert session.put_calls[0]["headers"]["Content-Type"] == "audio/mpeg"
     assert session.put_calls[0]["data"] == b"ID3data"
-    assert json.loads(session.calls[-1]["data"]) == {"key": "vasls/1/file.mp3"}
+    # The 2026-11 docs use the snake_case contract.
+    assert json.loads(session.calls[0]["data"]) == {
+        "filename": "song.mp3",
+        "mime_type": "audio/mpeg",
+        "file_size": 7,
+    }
+    assert json.loads(session.calls[-1]["data"]) == {"storage_key": "vasls/1/file.mp3"}
+
+
+def test_upload_falls_back_to_camel_case_when_rejected():
+    session = FakeSession(
+        [
+            FakeResponse(200, {"uploadUrl": "https://s.example/put", "key": "k1"}),
+            FakeResponse(
+                400,
+                {"error": {"code": "validation_error", "message": "bad body"}},
+            ),
+            FakeResponse(200, {"file": {"id": "f1"}}),
+        ]
+    )
+    api = DevClient("vsk_live_abc_secret", session=session)
+    result = api.uploads.upload(b"data", filename="a.txt", name="A", tags=["x"])
+
+    assert result.file_id == "f1"
+    assert json.loads(session.calls[-1]["data"]) == {"key": "k1", "name": "A", "tags": ["x"]}
+
+
+def test_upload_batch_posts_the_file_list():
+    session = FakeSession([FakeResponse(200, {"results": [{"ok": True}]})])
+    api = DevClient("vsk_live_abc_secret", session=session)
+    api.uploads.batch([{"filename": "a.mp3", "mime_type": "audio/mpeg", "file_size": 3}])
+
+    call = session.last_call
+    assert call["method"] == "POST"
+    assert call["url"].endswith("/uploads/batch")
+    assert json.loads(call["data"])["files"][0]["filename"] == "a.mp3"
 
 
 def test_upload_rejects_a_presign_without_targets():

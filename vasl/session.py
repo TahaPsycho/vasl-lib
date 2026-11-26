@@ -41,6 +41,15 @@ from .utils import clean_params, data_of, extract_items, jwt_claims
 __all__ = ["SessionClient"]
 
 
+def _ids(values: Any) -> List[str]:
+    """Normalise one id or an iterable of ids into a de-duplicated list."""
+
+    if isinstance(values, (str, bytes)):
+        values = [values]
+    cleaned = [str(value).strip() for value in (values or []) if str(value).strip()]
+    return list(dict.fromkeys(cleaned))
+
+
 def _needs_captcha(error: Exception) -> bool:
     text = " ".join(
         str(part or "")
@@ -245,6 +254,62 @@ class SessionClient:
     def me(self) -> Any:
         return self.transport.get("/user/profile")
 
+    def update_profile(self, **fields: Any) -> Any:
+        """``PUT /user/profile`` — update the editable profile fields."""
+
+        return self.transport.request_json("PUT", "/user/profile", json_body=fields)
+
+    def user_profile(self, identifier: str) -> Any:
+        """Public profile by user id or display name."""
+
+        return data_of(self.transport.get(f"/user/profile/{quote_segment(identifier)}"))
+
+    def profile_photos(self, user_id: str) -> List[Any]:
+        payload = self.transport.get(f"/user/profile/{quote_segment(user_id)}/photos")
+        return extract_items(payload, "photos")
+
+    def pinned_vasls(self, user_id: str) -> List[Any]:
+        payload = self.transport.get(f"/user/{quote_segment(user_id)}/pinned-vasls")
+        return extract_items(payload, "files", "vasls")
+
+    def set_pinned_vasls(self, file_ids: Any) -> Any:
+        """Pin vasls on the profile; the server keeps the order."""
+
+        return self.transport.request_json(
+            "PUT", "/user/profile/pinned-vasls", json_body={"fileIds": _ids(file_ids)}
+        )
+
+    def leaderboard(self, **params: Any) -> Any:
+        """``GET /user/leaderboard/score``."""
+
+        payload = self.transport.get(
+            "/user/leaderboard/score", params=clean_params(params)
+        )
+        return data_of(payload)
+
+    def search_uploaders(self, query: str, **params: Any) -> List[Any]:
+        payload = self.transport.get(
+            "/user/search-uploaders", params=clean_params({"q": query, **params})
+        )
+        return extract_items(payload, "users")
+
+    def block_user(self, user_id: str) -> Any:
+        return self.transport.post(
+            f"/user/{quote_segment(user_id)}/block", json_body={}
+        )
+
+    def unblock_user(self, user_id: str) -> Any:
+        return self.transport.delete(f"/user/{quote_segment(user_id)}/block")
+
+    def blocked_users(self, **params: Any) -> List[Any]:
+        payload = self.transport.get("/user/blocked", params=clean_params(params))
+        return extract_items(payload, "users")
+
+    def upload_limits(self) -> Any:
+        """``GET /app/upload-limits`` — per-file and daily ceilings."""
+
+        return self.transport.get("/app/upload-limits")
+
     def user_by_mention(self, display_name: str) -> Any:
         """Resolve ``@name`` exactly like the chat mention picker."""
 
@@ -264,9 +329,75 @@ class SessionClient:
     def vpoints_balance(self) -> Any:
         return self.transport.get("/vpoints/balance")
 
+    def vpoints_config(self) -> Any:
+        return data_of(self.transport.get("/vpoints/config"))
+
+    def vpoints_transactions(self, page: int = 1, limit: int = 20) -> Any:
+        return data_of(
+            self.transport.get(
+                "/vpoints/transactions", params={"page": page, "limit": limit}
+            )
+        )
+
+    def vpoints_top_buyers(self) -> Any:
+        return data_of(self.transport.get("/vpoints/top-buyers"))
+
+    def topup_vpoints(self, vpoints: int) -> Any:
+        """Start a top-up request for ``vpoints`` credits."""
+
+        return self.transport.post(
+            "/vpoints/topup", json_body={"vpoints": int(vpoints)}
+        )
+
+    def active_topup(self) -> Any:
+        return data_of(self.transport.get("/vpoints/topup/active"))
+
+    def cancel_topup(self, topup_id: str) -> Any:
+        return self.transport.post(
+            f"/vpoints/topup/{quote_segment(topup_id)}/cancel", json_body={}
+        )
+
+    def transfer_vpoints(self, display_name: str, amount: int) -> Any:
+        """Send credits to another account by display name."""
+
+        return self.transport.post(
+            "/vpoints/transfer",
+            json_body={"displayName": display_name, "amount": int(amount)},
+        )
+
     def notifications(self, **params: Any) -> List[Any]:
-        payload = self.transport.get("/notifications", params=clean_params(params))
+        return self._notification_list("/notifications", **params)
+
+    def _notification_list(self, path: str, **params: Any) -> List[Any]:
+        payload = self.transport.get(path, params=clean_params(params))
         return extract_items(payload, "notifications")
+
+    def notification_tab_counts(self) -> Any:
+        """Unread badges per notifications tab (``GET /notifications/tab-counts``)."""
+
+        return data_of(self.transport.get("/notifications/tab-counts"))
+
+    def mentions_and_comments(self, **params: Any) -> List[Any]:
+        return self._notification_list("/notifications/mentions_comments", **params)
+
+    def votes_and_likes(self, **params: Any) -> List[Any]:
+        return self._notification_list("/notifications/votes_likes", **params)
+
+    def new_vaslers(self, **params: Any) -> List[Any]:
+        return self._notification_list("/notifications/new_vasler", **params)
+
+    def clear_notifications(self) -> Any:
+        return self.transport.post("/notifications/clear-all", json_body={})
+
+    def delete_notifications(self, ids: Any) -> Any:
+        return self.transport.post(
+            "/notifications/delete", json_body={"ids": _ids(ids)}
+        )
+
+    def restore_notifications(self, ids: Any) -> Any:
+        return self.transport.post(
+            "/notifications/restore", json_body={"ids": _ids(ids)}
+        )
 
     # -- feed and files ----------------------------------------------------
 
@@ -280,6 +411,33 @@ class SessionClient:
         payload = self.transport.get("/files/liked", params=clean_params(params))
         return extract_items(payload, "files")
 
+    def activity(self, kind: Optional[str] = None, cursor: Optional[str] = None) -> Any:
+        """``GET /files/activity`` — follow/like activity, newest first."""
+
+        return data_of(
+            self.transport.get(
+                "/files/activity",
+                params=clean_params({"type": kind, "cursor": cursor}),
+            )
+        )
+
+    def mark_files_seen(self, file_ids: Any) -> Any:
+        """Mark feed posts as viewed (drives the unseen badge)."""
+
+        return self.transport.post("/files/seen", json_body={"fileIds": _ids(file_ids)})
+
+    def mark_following_seen(self, user_ids: Any) -> Any:
+        return self.transport.post(
+            "/files/following/seen", json_body={"userIds": _ids(user_ids)}
+        )
+
+    def post_text(self, text: str = "", **fields: Any) -> Any:
+        """Create a text vasl (``POST /files/text``)."""
+
+        body = {"content": text}
+        body.update(fields)
+        return self.transport.post("/files/text", json_body=body)
+
     def file(self, file_id: str) -> Any:
         return data_of(self.transport.get(f"/files/{quote_segment(file_id)}"))
 
@@ -288,6 +446,290 @@ class SessionClient:
 
     def share_link(self, file_id: str) -> Any:
         return self.transport.get(f"/files/{quote_segment(file_id)}/share-link")
+
+    def like_file(self, file_id: str) -> Any:
+        """Toggle a like on a vasl (``POST /files/:id/like``)."""
+
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/like", json_body={}
+        )
+
+    def unlike_file(self, file_id: str) -> Any:
+        """Remove the like (idempotent ``DELETE``)."""
+
+        return self.transport.delete(f"/files/{quote_segment(file_id)}/like")
+
+    def upvote_file(self, file_id: str) -> Any:
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/upvote", json_body={}
+        )
+
+    def downvote_file(self, file_id: str) -> Any:
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/downvote", json_body={}
+        )
+
+    def file_voters(self, file_id: str, **params: Any) -> List[Any]:
+        payload = self.transport.get(
+            f"/files/{quote_segment(file_id)}/voters", params=clean_params(params)
+        )
+        return extract_items(payload, "users", "voters")
+
+    def file_revasls(self, file_id: str, **params: Any) -> List[Any]:
+        payload = self.transport.get(
+            f"/files/{quote_segment(file_id)}/revasls", params=clean_params(params)
+        )
+        return extract_items(payload, "files", "vasls")
+
+    def revasl_quick(self, file_id: str, **fields: Any) -> Any:
+        """Re-vasl a post with no extra text (the app's one-tap button)."""
+
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/revasl-quick", json_body=fields
+        )
+
+    def file_source(self, file_id: str, **params: Any) -> Any:
+        """Original/source metadata for a re-vasl or imported post."""
+
+        return data_of(
+            self.transport.get(
+                f"/files/{quote_segment(file_id)}/source", params=clean_params(params)
+            )
+        )
+
+    # -- comments ----------------------------------------------------------
+
+    def file_comments(self, file_id: str, **params: Any) -> List[Any]:
+        payload = self.transport.get(
+            f"/files/{quote_segment(file_id)}/comments", params=clean_params(params)
+        )
+        return extract_items(payload, "comments")
+
+    def comment_file(self, file_id: str, text: str, **extra: Any) -> Any:
+        body = {"content": text}
+        body.update(extra)
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/comments", json_body=body
+        )
+
+    def delete_comment(self, file_id: str, comment_id: str) -> Any:
+        return self.transport.delete(
+            f"/files/{quote_segment(file_id)}/comments/{quote_segment(comment_id)}"
+        )
+
+    def like_comment(self, file_id: str, comment_id: str) -> Any:
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/comments/"
+            f"{quote_segment(comment_id)}/like",
+            json_body={},
+        )
+
+    def pin_comment(self, file_id: str, comment_id: str) -> Any:
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/comments/"
+            f"{quote_segment(comment_id)}/pin",
+            json_body={},
+        )
+
+    def unpin_comment(self, file_id: str, comment_id: str) -> Any:
+        return self.transport.delete(
+            f"/files/{quote_segment(file_id)}/comments/"
+            f"{quote_segment(comment_id)}/pin"
+        )
+
+    def set_comment_reaction(
+        self, file_id: str, comment_id: str, reaction: str
+    ) -> Any:
+        return self.transport.request_json(
+            "PUT",
+            f"/files/{quote_segment(file_id)}/comments/"
+            f"{quote_segment(comment_id)}/reaction",
+            json_body={"reaction": str(reaction)},
+        )
+
+    def set_comments_closed(self, file_id: str, closed: bool = True) -> Any:
+        return self.transport.request_json(
+            "PUT",
+            f"/files/{quote_segment(file_id)}/comments-closed",
+            json_body={"closed": bool(closed)},
+        )
+
+    def comment_media_presign(self, file_id: str, **fields: Any) -> Any:
+        """Presign a comment attachment (pass the app's presign fields).
+
+        The response is passed through unchanged; this route differs from the
+        file upload route, so keep the raw payload.
+        """
+
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/comments/media/presign",
+            json_body=fields,
+        )
+
+    # -- stories -----------------------------------------------------------
+
+    def stories(self) -> Any:
+        """``GET /files/stories`` — the stories rail for the current user."""
+
+        return data_of(self.transport.get("/files/stories"))
+
+    def user_stories(self, user_id: str) -> Any:
+        return data_of(
+            self.transport.get(f"/files/stories/user/{quote_segment(user_id)}")
+        )
+
+    def story_archive(self, **params: Any) -> Any:
+        return data_of(
+            self.transport.get("/files/stories/archive", params=clean_params(params))
+        )
+
+    def mark_stories_seen(self, file_ids: Any) -> Any:
+        return self.transport.post(
+            "/files/stories/seen", json_body={"fileIds": _ids(file_ids)}
+        )
+
+    def story_viewers(self, story_id: str, **params: Any) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/files/stories/{quote_segment(story_id)}/viewers",
+                params=clean_params(params),
+            )
+        )
+
+    def story_poll(
+        self, story_id: str, sticker_id: str, before: Optional[str] = None
+    ) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/files/stories/{quote_segment(story_id)}/polls/"
+                f"{quote_segment(sticker_id)}",
+                params=clean_params({"before": before}),
+            )
+        )
+
+    def vote_story_poll(self, story_id: str, sticker_id: str, option: Any) -> Any:
+        return self.transport.post(
+            f"/files/stories/{quote_segment(story_id)}/polls/"
+            f"{quote_segment(sticker_id)}/vote",
+            json_body={"option": option},
+        )
+
+    def story_question(
+        self, story_id: str, question_id: str, before: Optional[str] = None
+    ) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/files/stories/{quote_segment(story_id)}/questions/"
+                f"{quote_segment(question_id)}",
+                params=clean_params({"before": before}),
+            )
+        )
+
+    def answer_story_question(
+        self, story_id: str, question_id: str, text: str, **extra: Any
+    ) -> Any:
+        body = {"text": text}
+        body.update(extra)
+        return self.transport.post(
+            f"/files/stories/{quote_segment(story_id)}/questions/"
+            f"{quote_segment(question_id)}/answer",
+            json_body=body,
+        )
+
+    def story_comments(self, story_id: str, **params: Any) -> List[Any]:
+        payload = self.transport.get(
+            f"/files/stories/{quote_segment(story_id)}/comments",
+            params=clean_params(params),
+        )
+        return extract_items(payload, "comments")
+
+    def comment_story(self, story_id: str, text: str, **extra: Any) -> Any:
+        body = {"content": text}
+        body.update(extra)
+        return self.transport.post(
+            f"/files/stories/{quote_segment(story_id)}/comments", json_body=body
+        )
+
+    def delete_story_comment(self, story_id: str, comment_id: str) -> Any:
+        return self.transport.delete(
+            f"/files/stories/{quote_segment(story_id)}/comments/"
+            f"{quote_segment(comment_id)}"
+        )
+
+    def story_sticker_results(self, story_id: str, sticker_id: str) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/files/stories/{quote_segment(story_id)}/stickers/"
+                f"{quote_segment(sticker_id)}/results"
+            )
+        )
+
+    def tap_story_sticker(self, story_id: str, sticker_id: str, **fields: Any) -> Any:
+        return self.transport.post(
+            f"/files/stories/{quote_segment(story_id)}/stickers/"
+            f"{quote_segment(sticker_id)}/tap",
+            json_body=fields,
+        )
+
+    def remind_story_countdown(self, story_id: str, countdown_id: str) -> Any:
+        return self.transport.post(
+            f"/files/stories/{quote_segment(story_id)}/countdowns/"
+            f"{quote_segment(countdown_id)}/remind",
+            json_body={},
+        )
+
+    # -- collaborations ----------------------------------------------------
+
+    def invite_collab(self, file_id: str, user_id: str) -> Any:
+        """Invite a co-author to a post (``POST /files/:id/collab``)."""
+
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/collab",
+            json_body={"userId": str(user_id)},
+        )
+
+    def accept_collab(self, file_id: str) -> Any:
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/collab/accept", json_body={}
+        )
+
+    def decline_collab(self, file_id: str) -> Any:
+        return self.transport.post(
+            f"/files/{quote_segment(file_id)}/collab/decline", json_body={}
+        )
+
+    def remove_collab(self, file_id: str) -> Any:
+        return self.transport.delete(f"/files/{quote_segment(file_id)}/collab")
+
+    def collab_invites(self, before: Optional[str] = None) -> Any:
+        return data_of(
+            self.transport.get(
+                "/files/collab/invites", params=clean_params({"before": before})
+            )
+        )
+
+    # -- song detection ----------------------------------------------------
+
+    def song_detect(self, clip: Any, *, filename: str = "clip.wav") -> Any:
+        """Fingerprint a short audio clip; poll :meth:`song_detect_status`."""
+
+        if isinstance(clip, (bytes, bytearray)):
+            data = bytes(clip)
+        else:
+            with open(clip, "rb") as handle:
+                data = handle.read()
+        response = self.transport.request(
+            "POST",
+            "/files/song-detect",
+            files={"clip": (filename, data, "audio/wav")},
+            timeout=30,
+        )
+        return data_of(response.json())
+
+    def song_detect_status(self, job_id: str) -> Any:
+        return data_of(
+            self.transport.get(f"/files/song-detect/{quote_segment(job_id)}")
+        )
 
     def upload(
         self,
@@ -496,6 +938,306 @@ class SessionClient:
         """Delete one chat message (bot cleanup, TTL notices)."""
 
         return self.transport.delete(f"/chat/messages/{quote_segment(message_id)}")
+
+    def delete_message_for_me(self, message_ids: Any) -> Any:
+        """Hide messages from this account only (they stay for everyone else)."""
+
+        return self.transport.post(
+            "/chat/messages/delete-for-me", json_body={"messageIds": _ids(message_ids)}
+        )
+
+    def forward_messages(
+        self, message_ids: Any, target_room_id: str, **extra: Any
+    ) -> Any:
+        body = {"messageIds": _ids(message_ids), "targetRoomId": str(target_room_id)}
+        body.update(extra)
+        return self.transport.post("/chat/messages/forward", json_body=body)
+
+    def react(self, message_id: str, emoji: str) -> Any:
+        return self.transport.post(
+            f"/chat/messages/{quote_segment(message_id)}/reactions",
+            json_body={"emoji": str(emoji)},
+        )
+
+    def unreact(self, message_id: str, emoji: str) -> Any:
+        return self.transport.request_json(
+            "DELETE",
+            f"/chat/messages/{quote_segment(message_id)}/reactions",
+            json_body={"emoji": str(emoji)},
+        )
+
+    def reactions(self, message_id: str) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/chat/messages/{quote_segment(message_id)}/reactions"
+            )
+        )
+
+    def seen_by(self, message_id: str, cursor: Optional[str] = None) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/chat/seen-by/{quote_segment(message_id)}",
+                params=clean_params({"cursor": cursor}),
+            )
+        )
+
+    def presign_chat_media(
+        self,
+        filename: str,
+        mime_type: str,
+        file_size: int,
+        *,
+        as_file: bool = False,
+    ) -> Any:
+        """Presign a chat attachment (``POST /chat/media/presign``)."""
+
+        body: Dict[str, Any] = {
+            "filename": filename,
+            "mimeType": mime_type,
+            "fileSize": int(file_size),
+        }
+        if as_file:
+            body["asFile"] = True
+        return data_of(self.transport.post("/chat/media/presign", json_body=body))
+
+    def create_room(self, name: str, **fields: Any) -> Any:
+        """``POST /chat/rooms`` — create a group or channel."""
+
+        body = {"name": name}
+        body.update(fields)
+        return data_of(self.transport.post("/chat/rooms", json_body=body))
+
+    def leave_room(
+        self,
+        room_id: str,
+        *,
+        dry_run: bool = False,
+        successor_id: Optional[str] = None,
+    ) -> Any:
+        """Leave a room; the owner must name a successor."""
+
+        body = {"successorId": str(successor_id)} if successor_id else {}
+        return self.transport.request_json(
+            "POST",
+            self._room_path(room_id, "/leave"),
+            params={"dryRun": 1} if dry_run else None,
+            json_body=body,
+        )
+
+    def delete_room(self, room_id: str) -> Any:
+        return self.transport.delete(self._room_path(room_id))
+
+    def room_media(self, room_id: str, **params: Any) -> List[Any]:
+        """Shared media gallery of a room (``GET …/media``)."""
+
+        payload = self.transport.get(
+            self._room_path(room_id, "/media"), params=clean_params(params)
+        )
+        return extract_items(payload, "media", "files")
+
+    def room_photos(self, room_id: str, **params: Any) -> List[Any]:
+        payload = self.transport.get(
+            self._room_path(room_id, "/photos"), params=clean_params(params)
+        )
+        return extract_items(payload, "photos")
+
+    def room_summary(self, room_id: str, **params: Any) -> Any:
+        return data_of(
+            self.transport.get(
+                self._room_path(room_id, "/summary"), params=clean_params(params)
+            )
+        )
+
+    def room_unread(self, room_id: str) -> Any:
+        return data_of(self.transport.get(self._room_path(room_id, "/unread")))
+
+    def mark_room_read(self, room_id: str) -> Any:
+        return self.transport.post(
+            self._room_path(room_id, "/update-last-read"), json_body={}
+        )
+
+    def mark_all_seen(self, room_id: str) -> Any:
+        return self.transport.post(
+            self._room_path(room_id, "/mark-all-seen"), json_body={}
+        )
+
+    def active_members(self, room_id: str, **params: Any) -> Any:
+        return data_of(
+            self.transport.get(
+                self._room_path(room_id, "/active-members"),
+                params=clean_params(params),
+            )
+        )
+
+    def set_room_music(self, room_id: str, file_id: str) -> Any:
+        """Set the room's background track (``PUT …/music``)."""
+
+        return self.transport.request_json(
+            "PUT",
+            self._room_path(room_id, "/music"),
+            json_body={"fileId": str(file_id)},
+        )
+
+    def remove_room_music(self, room_id: str) -> Any:
+        return self.transport.delete(self._room_path(room_id, "/music"))
+
+    # -- chat polls --------------------------------------------------------
+
+    def vote_poll(self, message_id: str, options: Any) -> Any:
+        """Vote on a poll message; ``options`` is an option id or a list."""
+
+        if isinstance(options, (str, int)):
+            options = [options]
+        return self.transport.post(
+            f"/chat/polls/{quote_segment(message_id)}/vote",
+            json_body={"options": list(options)},
+        )
+
+    def retract_poll_vote(self, message_id: str) -> Any:
+        return self.transport.delete(
+            f"/chat/polls/{quote_segment(message_id)}/vote"
+        )
+
+    def close_poll(self, message_id: str) -> Any:
+        return self.transport.post(
+            f"/chat/polls/{quote_segment(message_id)}/close", json_body={}
+        )
+
+    def poll_states(self, message_ids: Any) -> Any:
+        """Current tally for several poll messages in one request."""
+
+        return data_of(
+            self.transport.post(
+                "/chat/polls/state", json_body={"messageIds": _ids(message_ids)}
+            )
+        )
+
+    def poll_voters(
+        self,
+        message_id: str,
+        option: Optional[str] = None,
+        cursor: Optional[str] = None,
+    ) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/chat/polls/{quote_segment(message_id)}/voters",
+                params=clean_params({"option": option, "cursor": cursor}),
+            )
+        )
+
+    # -- games (chess, xo, rps, connect4, memory) --------------------------
+
+    def invite_game(self, room_id: str, game_type: str = "chess") -> Any:
+        """Send a game invitation card into a room."""
+
+        return data_of(
+            self.transport.post(
+                "/chat/games/invite",
+                json_body={"roomId": str(room_id), "gameType": str(game_type)},
+            )
+        )
+
+    def accept_game(
+        self, message_id: str, supports: Optional[Any] = None
+    ) -> Any:
+        body: Dict[str, Any] = {"messageId": str(message_id)}
+        if supports is not None:
+            body["supports"] = list(supports)
+        return data_of(
+            self.transport.post(
+                f"/chat/games/{quote_segment(message_id)}/accept", json_body=body
+            )
+        )
+
+    def decline_game(self, message_id: str) -> Any:
+        return data_of(
+            self.transport.post(
+                f"/chat/games/{quote_segment(message_id)}/decline",
+                json_body={"messageId": str(message_id)},
+            )
+        )
+
+    def game_move(self, message_id: str, move: Any) -> Any:
+        """Play a move; the shape of ``move`` depends on the game."""
+
+        return data_of(
+            self.transport.post(
+                f"/chat/games/{quote_segment(message_id)}/move",
+                json_body={"messageId": str(message_id), "move": move},
+            )
+        )
+
+    def resign_game(self, message_id: str) -> Any:
+        return data_of(
+            self.transport.post(
+                f"/chat/games/{quote_segment(message_id)}/resign",
+                json_body={"messageId": str(message_id)},
+            )
+        )
+
+    def game(self, message_id: str) -> Any:
+        """Current board/state for a game message."""
+
+        return data_of(
+            self.transport.get(f"/chat/games/{quote_segment(message_id)}")
+        )
+
+    # -- scheduled messages and posts --------------------------------------
+
+    def schedule_message(self, **fields: Any) -> Any:
+        """``POST /chat/scheduled`` — pass the same object the app sends."""
+
+        return data_of(self.transport.post("/chat/scheduled", json_body=fields))
+
+    def scheduled_counts(self) -> Any:
+        return data_of(self.transport.get("/chat/scheduled/counts"))
+
+    def scheduled_in_room(self, room_id: str) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/chat/scheduled/room/{quote_segment(room_id)}"
+            )
+        )
+
+    def update_scheduled(self, scheduled_id: str, **fields: Any) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PATCH",
+                f"/chat/scheduled/{quote_segment(scheduled_id)}",
+                json_body=fields,
+            )
+        )
+
+    def send_scheduled_now(self, scheduled_id: str) -> Any:
+        return self.transport.post(
+            f"/chat/scheduled/{quote_segment(scheduled_id)}/send-now",
+            json_body={},
+        )
+
+    def delete_scheduled(self, scheduled_id: str) -> Any:
+        return self.transport.delete(
+            f"/chat/scheduled/{quote_segment(scheduled_id)}"
+        )
+
+    def scheduled_files(self, **params: Any) -> Any:
+        return data_of(
+            self.transport.get("/files/scheduled", params=clean_params(params))
+        )
+
+    def update_scheduled_file(self, file_id: str, **fields: Any) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PATCH", f"/files/scheduled/{quote_segment(file_id)}", json_body=fields
+            )
+        )
+
+    def publish_scheduled_file(self, file_id: str) -> Any:
+        return self.transport.post(
+            f"/files/scheduled/{quote_segment(file_id)}/publish-now", json_body={}
+        )
+
+    def delete_scheduled_file(self, file_id: str) -> Any:
+        return self.transport.delete(f"/files/scheduled/{quote_segment(file_id)}")
 
     # -- room/channel moderation ------------------------------------------
     #
@@ -967,6 +1709,234 @@ class SessionClient:
         payload = self.transport.get("/music/liked", params=clean_params(params))
         return extract_items(payload, "songs")
 
+    def music_search_instant(
+        self, query: str, page: int = 1, limit: int = 30
+    ) -> Any:
+        """Type-ahead search (``GET /music/search/instant``)."""
+
+        return data_of(
+            self.transport.get(
+                "/music/search/instant",
+                params={"q": query, "page": page, "limit": limit},
+            )
+        )
+
+    def music_search_extended(self, query: str, **params: Any) -> Any:
+        """Full search with the server's filters and shelves."""
+
+        return data_of(
+            self.transport.get(
+                "/music/search", params=clean_params({"q": query, **params})
+            )
+        )
+
+    def music_search_history(self) -> Any:
+        return data_of(self.transport.get("/music/search/history"))
+
+    def add_music_search(self, **fields: Any) -> Any:
+        return self.transport.post("/music/search/history", json_body=fields)
+
+    def delete_music_search(self, entry_id: str) -> Any:
+        return self.transport.delete(
+            f"/music/search/history/{quote_segment(entry_id)}"
+        )
+
+    def clear_music_search(self) -> Any:
+        return self.transport.delete("/music/search/history")
+
+    def music_charts(self, period: str = "week") -> Any:
+        """Charts for ``day``, ``week`` or ``month``."""
+
+        return data_of(
+            self.transport.get("/music-mixes/charts", params={"range": period})
+        )
+
+    def daily_mixes(self) -> Any:
+        return data_of(self.transport.get("/music-mixes/daily-mixes"))
+
+    def artist_radio(self, name: str) -> Any:
+        return data_of(
+            self.transport.get("/music-mixes/artist-radio", params={"name": name})
+        )
+
+    def ai_playlist(self, prompt: str) -> Any:
+        """Ask the server to build a playlist from a prompt (slow call)."""
+
+        return data_of(
+            self.transport.post(
+                "/music-mixes/ai-playlist", json_body={"prompt": prompt}, timeout=45
+            )
+        )
+
+    def ai_playlist_status(self) -> Any:
+        return data_of(self.transport.get("/music-mixes/ai-status"))
+
+    def music_queue(self) -> Any:
+        return data_of(self.transport.get("/music/queue"))
+
+    def set_music_queue(self, queue: Mapping[str, Any]) -> Any:
+        """Replace the playback queue (``PUT /music/queue``)."""
+
+        return data_of(
+            self.transport.request_json("PUT", "/music/queue", json_body=dict(queue))
+        )
+
+    def clear_music_queue(self) -> Any:
+        return self.transport.delete("/music/queue")
+
+    def queue_related(self, **params: Any) -> Any:
+        return data_of(
+            self.transport.get("/music/queue-related", params=clean_params(params))
+        )
+
+    def resong(self, payload: Mapping[str, Any]) -> Any:
+        """Share what you are listening to (music resong)."""
+
+        return data_of(self.transport.post("/music/resong", json_body=dict(payload)))
+
+    def delete_resong(self) -> Any:
+        return self.transport.delete("/music/resong")
+
+    def resongs_feed(self, **params: Any) -> Any:
+        return data_of(
+            self.transport.get("/music/resongs-feed", params=clean_params(params))
+        )
+
+    def like_resong(self, resong_id: str) -> Any:
+        return self.transport.request_json(
+            "PUT", f"/music/resong/{quote_segment(resong_id)}/like", json_body={}
+        )
+
+    def unlike_resong(self, resong_id: str) -> Any:
+        return self.transport.delete(
+            f"/music/resong/{quote_segment(resong_id)}/like"
+        )
+
+    def resong_likes(self, resong_id: str, **params: Any) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/music/resong/{quote_segment(resong_id)}/likes",
+                params=clean_params(params),
+            )
+        )
+
+    def music_playlists_discover(self, **params: Any) -> Any:
+        return data_of(
+            self.transport.get(
+                "/music/playlists/discover", params=clean_params(params)
+            )
+        )
+
+    def music_playlists_search(self, query: str, **params: Any) -> Any:
+        return data_of(
+            self.transport.get(
+                "/music/playlists/search",
+                params=clean_params({"q": query, **params}),
+            )
+        )
+
+    def saved_playlists(self) -> Any:
+        return data_of(self.transport.get("/music/playlists/saved"))
+
+    def playlist_collaborators(self, playlist_id: str) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/music/playlists/{quote_segment(playlist_id)}/collaborators"
+            )
+        )
+
+    def add_playlist_collaborators(
+        self, playlist_id: str, user_ids: Any, *, silent: bool = False
+    ) -> Any:
+        body: Dict[str, Any] = {"userIds": _ids(user_ids)}
+        if silent:
+            body["silent"] = True
+        return self.transport.post(
+            f"/music/playlists/{quote_segment(playlist_id)}/collaborators",
+            json_body=body,
+        )
+
+    def remove_playlist_collaborator(
+        self, playlist_id: str, user_id: str
+    ) -> Any:
+        return self.transport.delete(
+            f"/music/playlists/{quote_segment(playlist_id)}/collaborators/"
+            f"{quote_segment(user_id)}"
+        )
+
+    def search_collaborators(self, query: str) -> Any:
+        return data_of(
+            self.transport.get(
+                "/music/collaborators/search", params={"q": str(query)}
+            )
+        )
+
+    def reorder_playlist(self, playlist_id: str, song_ids: Any) -> Any:
+        return self.transport.request_json(
+            "PUT",
+            f"/music/playlists/{quote_segment(playlist_id)}/reorder",
+            json_body={"songIds": _ids(song_ids)},
+        )
+
+    def add_playlist_song(self, playlist_id: str, song_id: str) -> Any:
+        return self.transport.post(
+            f"/music/playlists/{quote_segment(playlist_id)}/songs",
+            json_body={"songId": str(song_id)},
+        )
+
+    def remove_playlist_song(self, playlist_id: str, song_id: str) -> Any:
+        return self.transport.delete(
+            f"/music/playlists/{quote_segment(playlist_id)}/songs/"
+            f"{quote_segment(song_id)}"
+        )
+
+    def upvote_playlist(self, playlist_id: str) -> Any:
+        return self.transport.post(
+            f"/music/playlists/{quote_segment(playlist_id)}/upvote",
+            json_body={},
+        )
+
+    def open_playlist(self, playlist_id: str, owner_user_id: str) -> Any:
+        """Tell the server a playlist was opened (play-count analytics)."""
+
+        return self.transport.post(
+            f"/music/playlists/{quote_segment(playlist_id)}/open",
+            json_body={"ownerUserId": str(owner_user_id)},
+        )
+
+    def music_lyrics(self, song_id: str) -> Any:
+        return data_of(self.transport.get(f"/music/lyrics/{quote_segment(song_id)}"))
+
+    def set_music_lyrics(self, song_id: str, lyrics: str) -> Any:
+        return self.transport.request_json(
+            "PUT",
+            f"/music/lyrics/{quote_segment(song_id)}",
+            json_body={"lyrics": lyrics},
+        )
+
+    def report_music_lyrics(self, song_id: str, reason: str = "") -> Any:
+        body = {"reason": reason} if reason else {}
+        return self.transport.post(
+            f"/music/lyrics/{quote_segment(song_id)}/report", json_body=body
+        )
+
+    def play_event(self, song_id: str, **fields: Any) -> Any:
+        """Record a play (``POST /music/play-event``)."""
+
+        body = {"songId": str(song_id)}
+        body.update(fields)
+        return self.transport.post("/music/play-event", json_body=body)
+
+    def listening_status(self, payload: Mapping[str, Any]) -> Any:
+        return self.transport.request_json(
+            "PUT", "/music/listening-status", json_body=dict(payload)
+        )
+
+    def listening_stats(self, **params: Any) -> Any:
+        return data_of(
+            self.transport.get("/music/listening-stats", params=clean_params(params))
+        )
+
     def ice_servers(self) -> List[Any]:
         """TURN/STUN servers handed to voice clients."""
 
@@ -976,6 +1946,13 @@ class SessionClient:
             if isinstance(servers, list):
                 return servers
         return extract_items(payload, "iceServers")
+
+    def room_call(self, room_id: str) -> Any:
+        """Voice-session state and ICE data for a room."""
+
+        return data_of(
+            self.transport.get(f"/calls/room/{quote_segment(room_id)}/vc")
+        )
 
     # -- lifecycle ---------------------------------------------------------
 

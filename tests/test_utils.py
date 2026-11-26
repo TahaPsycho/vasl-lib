@@ -87,3 +87,18 @@ def test_inject_stereo_fmtp_leaves_a_non_opus_sdp_unchanged():
     sdp = "m=audio 9 RTP/AVP 0\r\na=rtpmap:0 PCMU/8000"
     assert inject_stereo_fmtp(sdp) == sdp
     assert inject_stereo_fmtp("") == ""
+
+
+def test_parse_presign_reads_the_documented_developer_shape():
+    from vasl.utils import parse_presign
+
+    payload = {
+        "data": {
+            "upload": {"url": "https://s.example/put", "method": "PUT"},
+            "storage_key": "vasls/1/a.mp3",
+        }
+    }
+    url, key, public = parse_presign(payload)
+    assert url == "https://s.example/put"
+    assert key == "vasls/1/a.mp3"
+    assert public is None
