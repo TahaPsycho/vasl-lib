@@ -409,6 +409,32 @@ print(result.file_id, result.public_url, result.size)
 
 خط پایپ‌لاین رسانه حدوداً هر ۳ دقیقه یک finalize را قبول می‌کند؛ `429` یعنی آبجکت روی CDN هست ولی رکورد فایل ساخته نشده (یتیم).
 
+روی API توسعه‌دهنده قرارداد تازه snake_case است: presign بدنهٔ `mime_type`/`file_size`، پاسخ `data.upload.url` + `data.storage_key`، و finalize بدنهٔ `storage_key` (به‌همراه `name`/`tags`). `api.uploads.upload(..., name=..., tags=[...])` همین را می‌فرستد و اگر سرور بدنه را رد کند خودکار به camelCase برمی‌گردد. مجوز `upload.batch` هم `api.uploads.batch([...])` را فعال می‌کند (تا ۵۰ فایل، هر ورودی نتیجهٔ خودش را دارد).
+
+---
+
+## تازه‌های ۰.۲.۰ (بازبینی API در ۲۰۲۶-۱۱)
+
+**API توسعه‌دهنده**
+
+- آدرس مستندشده `https://vasl.club/api/v1` است، ولی این هاست الان گواهی TLS منقضی دارد (بررسی ۲۰۲۶-۱۱-۲۶)؛ پیش‌فرض کتابخانه همان میزبان کارکننده است. با `VASL_DEV_BASE` یا `base_url=` به هاست مستند وصل شوید.
+- `uploads.batch` تازه است (مجوز `upload.batch`).
+- قرارداد آپلود به snake_case تغییر کرده (بالا).
+- لنگرهای جست‌وجو حالا `q` را هم شامل می‌شوند؛ `year_from`/`year_to`، `duration_min`/`_max`، `bitrate_min`، `has_lyrics`، `language`، `min_plays`/`min_likes`/`min_upvotes`، `sort` و `fields` مستند شده‌اند. `next_cursor` فقط با `sort="newest"` می‌آید. `/search/vasls` هم `media`، `has_poll`، `is_revasl`، `min_views` و `min_upvotes` گرفته است.
+
+**API نشست — گروه‌های تازه**
+
+- بازی‌های چت (شطرنج، xo، rps، connect4، memory): `invite_game`، `accept_game`، `decline_game`، `game_move`، `resign_game`، `game`.
+- نظرسنجی: `vote_poll`، `retract_poll_vote`، `close_poll`، `poll_states`، `poll_voters`.
+- استوری: `stories`، `user_stories`، `story_archive`، `mark_stories_seen`، `story_viewers`، `vote_story_poll`، `answer_story_question`، `story_sticker_results`، `comment_story`.
+- کامنت پست: `file_comments`، `comment_file`، `delete_comment`، `like_comment`، `pin_comment`، `set_comments_closed`، `comment_media_presign`.
+- پیام: `forward_messages`، `delete_message_for_me`، `react`/`unreact`، `reactions`، `seen_by`، `presign_chat_media`.
+- زمان‌بندی: `schedule_message`، `scheduled_counts`، `scheduled_in_room`، `update_scheduled`، `send_scheduled_now`، `delete_scheduled`، `scheduled_files`.
+- موزیک: صف پخش (`music_queue`)، ری‌سانگ (`resong`)، چارت/دیلی‌میکس/رادیو/پلی‌لیست AI، همکاران پلی‌لیست، لیریک، `play_event`، وضعیت گوش‌دادن.
+- vpoints: `transfer_vpoints`، `topup_vpoints`، `active_topup`، `cancel_topup`، `vpoints_transactions`.
+- روم: `create_room`، `leave_room`، `delete_room`، `room_media`، `room_photos`، `room_summary`، `room_unread`، `mark_room_read`، `active_members`، موسیقی روم.
+- متفرقه: `song_detect`، `invite_collab`/`accept_collab`، `upload_limits`، `notification_tab_counts`، `mentions_and_comments`، `leaderboard`، `block_user`، `room_call`.
+
 ---
 
 ## نقشهٔ اندپوینت‌ها
@@ -426,7 +452,7 @@ print(result.file_id, result.public_url, result.size)
 | پلی‌لیست | `music.playlists/playlist/create_playlist/update_playlist/delete_playlist/playlist_tracks/add_track/remove_track` | `/music/playlists…` |
 | کاربران | `users.me/update_me/vpoints/blocked/get/vasls/vaslers/vasling/vasler/unvasler` | `/users…` |
 | چت | `chat.rooms/room/members/messages/send` | `/chat/rooms…` |
-| آپلود | `uploads.quota/presign/finalize/upload` | `/uploads…` |
+| آپلود | `uploads.quota/presign/batch/finalize/upload` | `/uploads…` |
 | نوتیفیکیشن | `notifications.list/unseen_count/mark_seen` | `/notifications…` |
 
 </details>
@@ -441,12 +467,19 @@ print(result.file_id, result.public_url, result.size)
 | پروفایل | `me`، `change_password` | `/user/profile` |
 | منشن | `user_by_mention` | `/chat/users/mention-search?q=` |
 | فید | `feed`، `liked_files` | `/files`، `/files/liked` |
-| فایل | `file`، `upload`، `delete_file`، `share_link` | `/files…` |
-| چت | `public_rooms`، `my_rooms`، `join_room`، `room_messages` | `/chat/rooms…` |
+| فایل | `file`، `upload`، `delete_file`، `share_link`، `like_file`، `upvote_file`، `file_voters`، `activity` | `/files…` |
+| کامنت/استوری | `file_comments`، `comment_file`، `pin_comment`، `stories`، `user_stories`، `vote_story_poll`، `comment_story` | `/files…` |
+| کالاب/تشخیص | `invite_collab`، `accept_collab`، `song_detect`، `song_detect_status` | `/files…` |
+| چت | `public_rooms`، `my_rooms`، `join_room`، `room_messages`، `create_room`، `leave_room` | `/chat/rooms…` |
+| پیام | `edit_message`، `delete_message`، `forward_messages`، `delete_message_for_me`، `react`، `seen_by` | `/chat/messages…` |
+| نظرسنجی | `vote_poll`، `poll_states`، `poll_voters`، `close_poll` | `/chat/polls…` |
+| بازی | `invite_game`، `accept_game`، `game_move`، `game`، `resign_game` | `/chat/games…` |
+| زمان‌بندی | `schedule_message`، `scheduled_in_room`، `send_scheduled_now`، `scheduled_files` | `/chat/scheduled…` |
 | مدیریت | `promote_admin`، `kick_user`، `ban_user`، `mute_user`، `restrict_user`، `set_room_read_only`، `pin_message` … | `/chat/rooms…` |
-| موزیک | `music_search`، `music_discover`، `music_playlists`، `music_liked` | `/music…` |
-| تماس | `ice_servers` | `/calls/ice-servers` |
-| پیکربندی | `app_config`، `vpoints_balance`، `notifications` | `/app/config`، … |
+| موزیک | `music_search`، `music_discover`، `music_playlists`، `music_liked`، `music_queue`، `resong`، `music_charts`، `playlist_collaborators` | `/music…` |
+| تماس | `ice_servers`، `room_call` | `/calls…` |
+| vpoints | `vpoints_balance`، `transfer_vpoints`، `topup_vpoints`، `vpoints_transactions` | `/vpoints…` |
+| پیکربندی | `app_config`، `upload_limits`، `notifications`، `notification_tab_counts` | `/app/config`، … |
 
 </details>
 
@@ -553,7 +586,7 @@ ruff check .
 ruff format --check .
 ```
 
-**۲۳۱ تست، کاملاً آفلاین:** امضای HMAC با وکتورهای مستند، کپچا با هش‌های محلی، کلاینت‌ها با `FakeSession`، ربات با سوکت جعلی و مسیر realtime بدون وابستگی اختیاری. هیچ اعتبارنامه‌ای لازم نیست و هیچ درخواستی به سرور زده نمی‌شود.
+**۲۳۷ تست، کاملاً آفلاین:** امضای HMAC با وکتورهای مستند، کپچا با هش‌های محلی، کلاینت‌ها با `FakeSession`، ربات با سوکت جعلی و مسیر realtime بدون وابستگی اختیاری. هیچ اعتبارنامه‌ای لازم نیست و هیچ درخواستی به سرور زده نمی‌شود.
 
 ---
 

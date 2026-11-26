@@ -156,6 +156,7 @@ class Transport:
         params: Optional[Dict[str, Any]] = None,
         json_body: Any = _UNSET,
         data: Any = None,
+        files: Any = None,
         headers: Optional[Dict[str, str]] = None,
         auth: bool = True,
         timeout: Optional[float] = None,
@@ -169,7 +170,10 @@ class Transport:
         sign_path = self._wire_path(path_query)
 
         body: Optional[bytes]
-        if json_body is not _UNSET:
+        if files is not None:
+            # requests builds the multipart body (and its boundary header).
+            body = None
+        elif json_body is not _UNSET:
             body = json.dumps(
                 json_body, ensure_ascii=False, separators=(",", ":")
             ).encode("utf-8")
@@ -199,6 +203,7 @@ class Transport:
                     method,
                     url,
                     data=body,
+                    files=files,
                     headers=request_headers,
                     timeout=timeout or self.timeout,
                     stream=stream,

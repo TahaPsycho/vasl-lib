@@ -27,7 +27,7 @@
 </p>
 
 <div align="center">
-  <sub><b>231</b> offline tests · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
+  <sub><b>237</b> offline tests · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
 </div>
 
 > [!NOTE]
@@ -409,6 +409,16 @@ Full path: `POST /files/presign-upload` → `PUT` to the signed ArvanCloud URL �
 
 The media pipeline accepts roughly one finalize every three minutes; a `429` means the object reached the CDN but no file record was created (an orphan).
 
+On the developer API the contract is now snake_case: presign takes `mime_type`/`file_size`, answers `data.upload.url` plus `data.storage_key`, and finalize takes `storage_key` (with optional `name`/`tags`). `api.uploads.upload(..., name=..., tags=[...])` sends that shape and falls back to camelCase if a deployment rejects it. With the `upload.batch` grant, `api.uploads.batch([...])` handles up to 50 files per call.
+
+---
+
+## What's new in 0.2.0 (API review, 2026-11)
+
+- The documented developer base is `https://vasl.club/api/v1`, but that host currently serves an expired TLS certificate (checked 2026-11-26); the SDK keeps the working host as its default. Point `VASL_DEV_BASE` or `base_url=` at the documented host when it is reachable.
+- New `POST /uploads/batch` (`uploads.batch`), the snake_case upload contract (above), and search anchors that now include `q` (plus `year_from`, `duration_min`, `has_lyrics`, `language`, `min_plays`, `sort`, `fields`; `next_cursor` only with `sort="newest"`). `/search/vasls` also filters `media`, `has_poll`, `is_revasl`, `min_views`, `min_upvotes`.
+- New session groups: chat games (chess, xo, rps, connect4, memory), polls, stories, post comments, message forward/delete-for-me/reactions/seen-by, scheduled messages and posts, music queue/resong/charts/daily mixes/playlist collaborators/lyrics, vpoints transfers and top-ups, room media/summary/read-state, song detection, post collaborations, upload limits, notification tabs, leaderboard and room call state.
+
 ---
 
 ## Endpoint map
@@ -426,7 +436,7 @@ The media pipeline accepts roughly one finalize every three minutes; a `429` mea
 | Playlists | `music.playlists/playlist/create_playlist/update_playlist/delete_playlist/playlist_tracks/add_track/remove_track` | `/music/playlists…` |
 | Users | `users.me/update_me/vpoints/blocked/get/vasls/vaslers/vasling/vasler/unvasler` | `/users…` |
 | Chat | `chat.rooms/room/members/messages/send` | `/chat/rooms…` |
-| Uploads | `uploads.quota/presign/finalize/upload` | `/uploads…` |
+| Uploads | `uploads.quota/presign/batch/finalize/upload` | `/uploads…` |
 | Notifications | `notifications.list/unseen_count/mark_seen` | `/notifications…` |
 
 </details>
@@ -441,12 +451,19 @@ The media pipeline accepts roughly one finalize every three minutes; a `429` mea
 | Profile | `me`, `change_password` | `/user/profile` |
 | Mentions | `user_by_mention` | `/chat/users/mention-search?q=` |
 | Feed | `feed`, `liked_files` | `/files`, `/files/liked` |
-| Files | `file`, `upload`, `delete_file`, `share_link` | `/files…` |
-| Chat | `public_rooms`, `my_rooms`, `join_room`, `room_messages` | `/chat/rooms…` |
+| Files | `file`, `upload`, `delete_file`, `share_link`, `like_file`, `upvote_file`, `file_voters`, `activity` | `/files…` |
+| Comments/stories | `file_comments`, `comment_file`, `pin_comment`, `stories`, `user_stories`, `vote_story_poll`, `comment_story` | `/files…` |
+| Collab/detect | `invite_collab`, `accept_collab`, `song_detect`, `song_detect_status` | `/files…` |
+| Chat | `public_rooms`, `my_rooms`, `join_room`, `room_messages`, `create_room`, `leave_room` | `/chat/rooms…` |
+| Messages | `edit_message`, `delete_message`, `forward_messages`, `delete_message_for_me`, `react`, `seen_by` | `/chat/messages…` |
+| Polls | `vote_poll`, `poll_states`, `poll_voters`, `close_poll` | `/chat/polls…` |
+| Games | `invite_game`, `accept_game`, `game_move`, `game`, `resign_game` | `/chat/games…` |
+| Scheduling | `schedule_message`, `scheduled_in_room`, `send_scheduled_now`, `scheduled_files` | `/chat/scheduled…` |
 | Moderation | `promote_admin`, `kick_user`, `ban_user`, `mute_user`, `restrict_user`, `set_room_read_only`, `pin_message` … | `/chat/rooms…` |
-| Music | `music_search`, `music_discover`, `music_playlists`, `music_liked` | `/music…` |
-| Calls | `ice_servers` | `/calls/ice-servers` |
-| Config | `app_config`, `vpoints_balance`, `notifications` | `/app/config`, … |
+| Music | `music_search`, `music_discover`, `music_playlists`, `music_liked`, `music_queue`, `resong`, `music_charts`, `playlist_collaborators` | `/music…` |
+| Calls | `ice_servers`, `room_call` | `/calls…` |
+| vpoints | `vpoints_balance`, `transfer_vpoints`, `topup_vpoints`, `vpoints_transactions` | `/vpoints…` |
+| Config | `app_config`, `upload_limits`, `notifications`, `notification_tab_counts` | `/app/config`, … |
 
 </details>
 
