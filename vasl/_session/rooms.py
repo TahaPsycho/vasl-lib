@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from ..moderation import is_admin_role, role_of
 from ..signing import quote_segment
 from ..utils import clean_params, data_of, extract_items
+from .common import _put_upload
 
 
 class RoomsMixin:
@@ -98,6 +99,71 @@ class RoomsMixin:
             self._room_path(room_id, "/photos"), params=clean_params(params)
         )
         return extract_items(payload, "photos")
+
+    def delete_room_photo(self, room_id: str, photo_id: str) -> Any:
+        return self.transport.delete(
+            self._room_path(room_id, f"/photos/{quote_segment(photo_id)}")
+        )
+
+    def set_main_room_photo(self, room_id: str, photo_id: str) -> Any:
+        return self.transport.post(
+            self._room_path(room_id, f"/photos/{quote_segment(photo_id)}/main")
+        )
+
+    def upload_room_avatar(
+        self,
+        room_id: str,
+        payload: Any,
+        *,
+        filename: Optional[str] = None,
+        mime_type: Optional[str] = None,
+    ) -> Any:
+        """``PUT …/avatar`` — multipart field ``avatar`` (separate from chat)."""
+
+        return _put_upload(
+            self.transport,
+            self._room_path(room_id, "/avatar"),
+            "avatar",
+            payload,
+            filename=filename,
+            mime_type=mime_type,
+        )
+
+    def upload_room_banner(
+        self,
+        room_id: str,
+        payload: Any,
+        *,
+        filename: Optional[str] = None,
+        mime_type: Optional[str] = None,
+    ) -> Any:
+        """``PUT …/banner`` — multipart field ``banner``."""
+
+        return _put_upload(
+            self.transport,
+            self._room_path(room_id, "/banner"),
+            "banner",
+            payload,
+            filename=filename,
+            mime_type=mime_type,
+        )
+
+    def remove_room_avatar(self, room_id: str) -> Any:
+        return self.transport.delete(self._room_path(room_id, "/avatar"))
+
+    def remove_room_banner(self, room_id: str) -> Any:
+        return self.transport.delete(self._room_path(room_id, "/banner"))
+
+    def set_room_hidden_from(self, room_id: str, user_id: str, **fields: Any) -> Any:
+        """Hide the room from a user (``PUT …/hidden-from/:user``)."""
+
+        return data_of(
+            self.transport.request_json(
+                "PUT",
+                self._user_path(room_id, user_id, "/hidden-from"),
+                json_body=fields,
+            )
+        )
 
     def room_summary(self, room_id: str, **params: Any) -> Any:
         return data_of(

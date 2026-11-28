@@ -196,13 +196,16 @@ class Transport:
             request_headers = self._headers(
                 method, sign_path, body or b"", headers, auth
             )
-            if json_body is not _UNSET:
+            if json_body is not _UNSET and files is None:
                 request_headers.setdefault("Content-Type", "application/json")
+            # With files, ``body`` is None but form fields still travel in
+            # ``data`` (requests builds the multipart envelope and header).
+            request_data = body if files is None else data
             try:
                 response = self._session.request(
                     method,
                     url,
-                    data=body,
+                    data=request_data,
                     files=files,
                     headers=request_headers,
                     timeout=timeout or self.timeout,

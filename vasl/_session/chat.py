@@ -7,8 +7,9 @@ from typing import Any, Dict, Optional
 from uuid import uuid4
 
 from ..signing import quote_segment
+from ..uploads import read_source
 from ..utils import clean_params, data_of
-from .common import _ids
+from .common import _form_fields, _ids
 
 
 class ChatMixin:
@@ -23,6 +24,128 @@ class ChatMixin:
         body: Dict[str, Any] = {"content": content, "roomId": str(room_id)}
         body.update(fields)
         return data_of(self.transport.post("/chat/messages", json_body=body))
+
+    def _send_multipart(
+        self,
+        path: str,
+        payload: Any,
+        *,
+        filename: Optional[str],
+        mime_type: Optional[str],
+        fields: Dict[str, Any],
+    ) -> Any:
+        """POST one file plus its form fields; shared by the chat media routes."""
+
+        data, name, detected = read_source(payload, filename)
+        response = self.transport.request(
+            "POST",
+            path,
+            data=_form_fields(fields),
+            files={"file": (name, data, mime_type or detected)},
+            timeout=120,
+        )
+        return data_of(response.json())
+
+    def send_file(
+        self,
+        payload: Any,
+        *,
+        room_id: str,
+        filename: Optional[str] = None,
+        mime_type: Optional[str] = None,
+        description: str = "",
+        reply_to: Optional[Any] = None,
+        width: Optional[int] = None,
+        height: Optional[int] = None,
+        spoiler: bool = False,
+        silent: bool = False,
+    ) -> Any:
+        """Send an attachment (``POST /chat/send-file``, multipart).
+
+        The file travels in the ``file`` field; width/height, spoiler and
+        silent are optional. ``reply_to`` is JSON-encoded like the app's
+        ``replyTo`` form field. Room avatars stay outside this helper.
+        """
+
+        body: Dict[str, Any] = {
+            "roomId": str(room_id),
+            "description": description,
+            "replyTo": reply_to,
+            "width": width,
+            "height": height,
+            "spoiler": spoiler,
+            "silent": silent,
+        }
+        return self._send_multipart(
+            "/chat/send-file",
+            payload,
+            filename=filename,
+            mime_type=mime_type,
+            fields=body,
+        )
+
+    def send_voice(
+        self,
+        payload: Any,
+        *,
+        room_id: str,
+        filename: Optional[str] = None,
+        mime_type: Optional[str] = None,
+        description: str = "Voice message",
+        duration: Optional[int] = None,
+        reply_to: Optional[Any] = None,
+        client_message_id: Optional[str] = None,
+    ) -> Any:
+        """Send a voice message (``POST /chat/send-voice``, multipart)."""
+
+        # Only unnamed bytes need an invented name; a path keeps its extension.
+        if filename is None and isinstance(payload, (bytes, bytearray)):
+            filename = "voice-message.webm"
+            mime_type = mime_type or "audio/webm"
+        body: Dict[str, Any] = {
+            "roomId": str(room_id),
+            "description": description,
+            "duration": duration,
+            "replyTo": reply_to,
+            "clientMessageId": client_message_id or str(uuid4()),
+        }
+        return self._send_multipart(
+            "/chat/send-voice",
+            payload,
+            filename=filename,
+            mime_type=mime_type,
+            fields=body,
+        )
+
+    def send_video_note(
+        self,
+        payload: Any,
+        *,
+        room_id: str,
+        filename: Optional[str] = None,
+        mime_type: Optional[str] = None,
+        duration: Optional[int] = None,
+        reply_to: Optional[Any] = None,
+        client_message_id: Optional[str] = None,
+    ) -> Any:
+        """Send a round video note (``POST /chat/send-video-note``)."""
+
+        if filename is None and isinstance(payload, (bytes, bytearray)):
+            filename = "video-note.webm"
+            mime_type = mime_type or "video/webm"
+        body: Dict[str, Any] = {
+            "roomId": str(room_id),
+            "duration": duration,
+            "replyTo": reply_to,
+            "clientMessageId": client_message_id or str(uuid4()),
+        }
+        return self._send_multipart(
+            "/chat/send-video-note",
+            payload,
+            filename=filename,
+            mime_type=mime_type,
+            fields=body,
+        )
 
     def send_sticker(
         self, client_message_id: Optional[str] = None, **fields: Any
@@ -147,6 +270,22 @@ class ChatMixin:
         """The chat-side profile (``GET /chat/profile``)."""
 
         return data_of(self.transport.get("/chat/profile"))
+
+    def check_chat_name(self, name: str) -> Any:
+        """Availability check for a chat display name."""
+
+        return data_of(
+            self.transport.get(f"/chat/profile/check-name/{quote_segment(name)}")
+        )
+
+    def private_chat_summary(self, user_id: str) -> Any:
+        """Shared media/links summary for the DM with ``user_id``."""
+
+        return data_of(
+            self.transport.get(
+                f"/chat/private-with/{quote_segment(user_id)}/shared-summary"
+            )
+        )
 
     def notification_settings(self) -> Any:
         return data_of(self.transport.get("/chat/notifications/settings"))

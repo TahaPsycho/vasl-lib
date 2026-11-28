@@ -90,7 +90,9 @@ class FilesMixin:
             )
         )
 
-    def clear_feed_pref(self, file_id: str) -> Any:
+    def clear_file_feed_pref(self, file_id: str) -> Any:
+        """Remove the preference set on one file (``DELETE …/files/:id``)."""
+
         return self.transport.delete(f"/feed-prefs/files/{quote_segment(file_id)}")
 
     def mute_author(self, author_id: str, file_id: Optional[str] = None) -> Any:
@@ -103,6 +105,29 @@ class FilesMixin:
 
     def unmute_author(self, author_id: str) -> Any:
         return self.transport.delete(f"/feed-prefs/authors/{quote_segment(author_id)}")
+
+    def feed_prefs(
+        self,
+        kind: Optional[str] = None,
+        before: Optional[str] = None,
+        limit: int = 30,
+    ) -> Any:
+        return data_of(
+            self.transport.get(
+                "/feed-prefs",
+                params=clean_params({"type": kind, "limit": limit, "before": before}),
+            )
+        )
+
+    def delete_feed_pref_entry(self, pref_id: str) -> Any:
+        """Delete one stored feed-pref entry by its own id (``DELETE /feed-prefs/:id``)."""
+
+        return self.transport.delete(f"/feed-prefs/{quote_segment(pref_id)}")
+
+    def clear_feed_prefs(self, types: Any) -> Any:
+        return self.transport.delete(
+            "/feed-prefs", params={"types": ",".join(_ids(types))}
+        )
 
     def start_video_edit(self, key: str, edit: Any) -> Any:
         return data_of(
@@ -175,14 +200,25 @@ class FilesMixin:
             f"/files/{quote_segment(file_id)}/revasl-quick", json_body=fields
         )
 
-    def file_source(self, file_id: str, **params: Any) -> Any:
-        """Original/source metadata for a re-vasl or imported post."""
+    def file_source(self, file_id: str, slide: int = 0) -> bytes:
+        """Download the original source bytes (``GET …/source`` returns a blob).
 
-        return data_of(
-            self.transport.get(
-                f"/files/{quote_segment(file_id)}/source", params=clean_params(params)
-            )
+        The app requests this route with ``responseType: "blob"``; it is not a
+        JSON endpoint, so the response body is returned unchanged as bytes.
+        """
+
+        response = self.transport.request(
+            "GET",
+            f"/files/{quote_segment(file_id)}/source",
+            params={"slide": slide},
+            stream=True,
         )
+        try:
+            return b"".join(chunk for chunk in response.iter_content(65536) if chunk)
+        finally:
+            close = getattr(response, "close", None)
+            if callable(close):
+                close()
 
     # -- comments ----------------------------------------------------------
 
