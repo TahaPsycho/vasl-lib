@@ -353,3 +353,51 @@ def test_login_passes_the_transport_timeout_to_the_captcha_solver(monkeypatch):
 
     assert captured["timeout"] == 7.5
     assert captured["workers"] == 1
+
+
+def test_change_password_sends_the_bundle_body():
+    session = FakeSession(
+        [
+            FakeResponse(200, {"ok": True}),
+            FakeResponse(200, {"ok": True}),
+            FakeResponse(200, {"ok": True}),
+        ]
+    )
+    client = SessionClient("t", session=session)
+
+    client.change_password("new-pass", current_password="old-pass")
+    client.change_password("new-pass", sign_out_others=False)
+    client.change_password("new-pass", old_password="old-pass")
+
+    assert session.calls[0]["method"] == "PUT"
+    assert session.calls[0]["url"].endswith("/user/profile/password")
+    assert json.loads(session.calls[0]["data"]) == {
+        "newPassword": "new-pass",
+        "currentPassword": "old-pass",
+        "signOutOthers": True,
+    }
+    assert json.loads(session.calls[1]["data"]) == {
+        "newPassword": "new-pass",
+        "signOutOthers": False,
+    }
+    assert json.loads(session.calls[2]["data"]) == {
+        "newPassword": "new-pass",
+        "currentPassword": "old-pass",
+        "signOutOthers": True,
+    }
+
+
+def test_change_password_keeps_the_positional_old_password_compatible():
+    session = FakeSession([FakeResponse(200, {"ok": True})])
+    client = SessionClient("t", session=session)
+
+    client.change_password("new-pass", "old-pass")
+
+    assert json.loads(session.calls[0]["data"])["currentPassword"] == "old-pass"
+
+
+def test_change_password_rejects_conflicting_alias_values():
+    client = SessionClient("t", session=FakeSession([]))
+
+    with pytest.raises(TypeError, match="current_password"):
+        client.change_password("new-pass", current_password="one", old_password="two")
