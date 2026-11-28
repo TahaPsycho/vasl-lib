@@ -38,6 +38,46 @@ class SocialMixin:
             "PUT", "/user/profile/pinned-vasls", json_body={"fileIds": _ids(file_ids)}
         )
 
+    def set_display_name(self, name: str) -> Any:
+        """Change the account display name (``PUT /user/profile/display-name``)."""
+
+        return data_of(
+            self.transport.request_json(
+                "PUT", "/user/profile/display-name", json_body={"displayName": name}
+            )
+        )
+
+    def chat_folders(self) -> Any:
+        return data_of(self.transport.get("/user/chat-folders"))
+
+    def set_chat_pins(self, room_ids: Any) -> Any:
+        """Replace the pinned chat list (``PUT /user/chat-pins``)."""
+
+        return data_of(
+            self.transport.request_json(
+                "PUT",
+                "/user/chat-pins",
+                json_body={"pinnedChatRoomIds": _ids(room_ids)},
+            )
+        )
+
+    def reorder_chat_tabs(self, tab_ids: Any) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PUT",
+                "/user/chat-tabs/reorder",
+                json_body={"orderedTabIds": _ids(tab_ids)},
+            )
+        )
+
+    def referral(self) -> Any:
+        return data_of(self.transport.get("/user/referral"))
+
+    def themes_mine(self) -> Any:
+        """Themes created by this account (``GET /themes/mine``)."""
+
+        return data_of(self.transport.get("/themes/mine"))
+
     def leaderboard(self, **params: Any) -> Any:
         """``GET /user/leaderboard/score``."""
 

@@ -275,6 +275,131 @@ CASES = [
     ),
     (lambda c: c.room_call("r1"), "GET", "/calls/room/r1/vc"),
     (lambda c: c.song_detect_status("j1"), "GET", "/files/song-detect/j1"),
+    (
+        lambda c: c.send_message("r1", "hi", replyTo="m0"),
+        "POST",
+        "/chat/messages",
+        {"content": "hi", "roomId": "r1", "replyTo": "m0"},
+    ),
+    (
+        lambda c: c.send_sticker("c1", stickerId="s1"),
+        "POST",
+        "/chat/send-sticker",
+        {"stickerId": "s1", "clientMessageId": "c1"},
+    ),
+    (
+        lambda c: c.discover_rooms("cats"),
+        "GET",
+        "/chat/discover",
+        None,
+        ["q=cats"],
+    ),
+    (lambda c: c.recommended_rooms(), "GET", "/chat/recommendations"),
+    (lambda c: c.global_top(), "GET", "/chat/global-top"),
+    (lambda c: c.chat_profile(), "GET", "/chat/profile"),
+    (
+        lambda c: c.open_private_chat("u2"),
+        "POST",
+        "/chat/private-chat",
+        {"targetUserId": "u2"},
+    ),
+    (lambda c: c.saved_messages_room(), "POST", "/chat/saved-messages-room"),
+    (
+        lambda c: c.create_room_check(name="x"),
+        "GET",
+        "/chat/rooms/create-check",
+        None,
+        ["name=x"],
+    ),
+    (
+        lambda c: c.stickers(2, 10),
+        "GET",
+        "/chat/stickers",
+        None,
+        ["page=2", "limit=10"],
+    ),
+    (lambda c: c.frequent_stickers(), "GET", "/chat/stickers/frequent"),
+    (
+        lambda c: c.popular_stickers(2, 5),
+        "GET",
+        "/chat/stickers/popular",
+        None,
+        ["page=2", "limit=5"],
+    ),
+    (
+        lambda c: c.search_stickers("cat", 2, 5),
+        "GET",
+        "/chat/stickers/search",
+        None,
+        ["q=cat", "page=2", "limit=5"],
+    ),
+    (
+        lambda c: c.use_sticker(stickerId="s1"),
+        "POST",
+        "/chat/stickers/use",
+        {"stickerId": "s1"},
+    ),
+    (lambda c: c.refresh_feed(), "POST", "/files/refresh-feed"),
+    (
+        lambda c: c.presign_thumbnail(
+            filename="t.jpg", mimeType="image/jpeg", fileSize=10
+        ),
+        "POST",
+        "/files/presign-thumbnail",
+        {"filename": "t.jpg", "mimeType": "image/jpeg", "fileSize": 10},
+    ),
+    (lambda c: c.cover_frames("f1"), "GET", "/files/f1/cover-frames"),
+    (
+        lambda c: c.set_display_name("Neda"),
+        "PUT",
+        "/user/profile/display-name",
+        {"displayName": "Neda"},
+    ),
+    (lambda c: c.chat_folders(), "GET", "/user/chat-folders"),
+    (
+        lambda c: c.set_chat_pins(["r1", "r1", "r2"]),
+        "PUT",
+        "/user/chat-pins",
+        {"pinnedChatRoomIds": ["r1", "r2"]},
+    ),
+    (
+        lambda c: c.reorder_chat_tabs(["t1", "t2"]),
+        "PUT",
+        "/user/chat-tabs/reorder",
+        {"orderedTabIds": ["t1", "t2"]},
+    ),
+    (lambda c: c.referral(), "GET", "/user/referral"),
+    (lambda c: c.themes_mine(), "GET", "/themes/mine"),
+    (
+        lambda c: c.search_artists("adele", 5),
+        "GET",
+        "/music/artists/search",
+        None,
+        ["q=adele", "limit=5"],
+    ),
+    (lambda c: c.follow_artist("a1"), "POST", "/music/artists/a1/follow"),
+    (lambda c: c.unfollow_artist("a1"), "DELETE", "/music/artists/a1/follow"),
+    (
+        lambda c: c.artist_songs("a1", limit=5),
+        "GET",
+        "/music/artists/a1/songs",
+        None,
+        ["limit=5"],
+    ),
+    (
+        lambda c: c.similar_songs("s1", 5),
+        "GET",
+        "/music/similar/s1",
+        None,
+        ["limit=5"],
+    ),
+    (
+        lambda c: c.discover_shelves(limit=5),
+        "GET",
+        "/music/discover-shelves",
+        None,
+        ["limit=5"],
+    ),
 ]
 
 
@@ -294,6 +419,14 @@ def test_accept_game_handles_missing_and_string_supports():
         "/chat/games/m1/accept",
         {"supports": ["chess"]},
     )
+
+
+def test_send_sticker_generates_a_client_message_id():
+    call = _call(lambda c: c.send_sticker(stickerId="s1"))
+
+    body = json.loads(call["data"])
+    assert body["stickerId"] == "s1"
+    assert str(UUID(body["clientMessageId"])) == body["clientMessageId"]
 
 
 def test_schedule_message_serialises_datetime_and_generates_client_id():

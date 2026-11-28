@@ -77,6 +77,43 @@ class MusicMixin:
     def clear_music_search(self) -> Any:
         return self.transport.delete("/music/search/history")
 
+    def search_artists(self, query: str, limit: int = 20) -> Any:
+        """Artist search (``GET /music/artists/search``)."""
+
+        return data_of(
+            self.transport.get(
+                "/music/artists/search", params={"q": query, "limit": limit}
+            )
+        )
+
+    def follow_artist(self, artist_id: str) -> Any:
+        return self.transport.post(f"/music/artists/{quote_segment(artist_id)}/follow")
+
+    def unfollow_artist(self, artist_id: str) -> Any:
+        return self.transport.delete(
+            f"/music/artists/{quote_segment(artist_id)}/follow"
+        )
+
+    def artist_songs(self, artist_id: str, **params: Any) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/music/artists/{quote_segment(artist_id)}/songs",
+                params=clean_params(params),
+            )
+        )
+
+    def similar_songs(self, song_id: str, limit: int = 20) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/music/similar/{quote_segment(song_id)}", params={"limit": limit}
+            )
+        )
+
+    def discover_shelves(self, **params: Any) -> Any:
+        return data_of(
+            self.transport.get("/music/discover-shelves", params=clean_params(params))
+        )
+
     def music_charts(self, period: str = "week") -> Any:
         """Charts for ``day``, ``week`` or ``month``."""
 

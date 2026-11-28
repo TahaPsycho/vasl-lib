@@ -53,6 +53,25 @@ class FilesMixin:
 
         return self.transport.post("/files/text", json_body=fields)
 
+    def refresh_feed(self) -> Any:
+        """Ask the server to refresh the feed cache (no body)."""
+
+        return self.transport.post("/files/refresh-feed")
+
+    def presign_thumbnail(self, **fields: Any) -> Any:
+        """Presign a thumbnail upload; the app's fields are sent unchanged."""
+
+        return data_of(
+            self.transport.post("/files/presign-thumbnail", json_body=fields)
+        )
+
+    def cover_frames(self, file_id: str) -> Any:
+        """Candidate cover frames for a video (``GET …/cover-frames``)."""
+
+        return data_of(
+            self.transport.get(f"/files/{quote_segment(file_id)}/cover-frames")
+        )
+
     def file(self, file_id: str) -> Any:
         return data_of(self.transport.get(f"/files/{quote_segment(file_id)}"))
 
@@ -91,15 +110,11 @@ class FilesMixin:
         return extract_items(payload, "users", "voters")
 
     def vote_file_poll(self, file_id: str, option_index: int) -> Any:
-        """Vote on a post's poll (``POST /files/:id/poll/vote``).
-
-        The app sends the zero-based option *index* (``{optionIndex}``), not
-        the option id chat-message polls use.
-        """
+        """Vote on a post's poll; the app sends the zero-based option index."""
 
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/poll/vote",
-            json_body={"optionIndex": int(option_index)},
+            json_body={"optionIndex": option_index},
         )
 
     def file_revasls(self, file_id: str, **params: Any) -> List[Any]:
