@@ -9,7 +9,7 @@ from uuid import uuid4
 from ..signing import quote_segment
 from ..uploads import read_source
 from ..utils import clean_params, data_of
-from .common import _form_fields, _ids
+from .common import _form_fields, _ids, _read_blob
 
 
 class ChatMixin:
@@ -101,7 +101,9 @@ class ChatMixin:
         # Only unnamed bytes need an invented name; a path keeps its extension.
         if filename is None and isinstance(payload, (bytes, bytearray)):
             filename = "voice-message.webm"
-            mime_type = mime_type or "audio/webm"
+        # .webm is ambiguous (video by default), but this route is audio-only.
+        if mime_type is None and str(filename or payload).lower().endswith(".webm"):
+            mime_type = "audio/webm"
         body: Dict[str, Any] = {
             "roomId": str(room_id),
             "description": description,
@@ -278,6 +280,18 @@ class ChatMixin:
             self.transport.get(f"/chat/profile/check-name/{quote_segment(name)}")
         )
 
+    def common_rooms(
+        self, user_id: str, cursor: Optional[str] = None, limit: int = 30
+    ) -> Any:
+        """Rooms shared with another account (``GET /chat/common-rooms/:id``)."""
+
+        return data_of(
+            self.transport.get(
+                f"/chat/common-rooms/{quote_segment(user_id)}",
+                params=clean_params({"limit": limit, "cursor": cursor}),
+            )
+        )
+
     def private_chat_summary(self, user_id: str) -> Any:
         """Shared media/links summary for the DM with ``user_id``."""
 
@@ -286,6 +300,21 @@ class ChatMixin:
                 f"/chat/private-with/{quote_segment(user_id)}/shared-summary"
             )
         )
+
+    def search_chat_users(self, query: str) -> Any:
+        """Account search used by the chat share/mention pickers."""
+
+        return data_of(
+            self.transport.get("/chat/users/search", params={"q": str(query)})
+        )
+
+    def chat_image_copy(self, url: str) -> bytes:
+        """Fetch an external image through the chat proxy (blob response)."""
+
+        response = self.transport.request(
+            "GET", "/chat/image-copy", params={"u": str(url)}, stream=True
+        )
+        return _read_blob(response)
 
     def notification_settings(self) -> Any:
         return data_of(self.transport.get("/chat/notifications/settings"))

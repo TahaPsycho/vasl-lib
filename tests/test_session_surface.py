@@ -792,6 +792,25 @@ CASES = [
         "/chat/profile/check-name/Neda",
     ),
     (
+        lambda c: c.search_chat_users("Neda"),
+        "GET",
+        "/chat/users/search",
+        None,
+        ["q=Neda"],
+    ),
+    (
+        lambda c: c.room_preview("music-lovers"),
+        "GET",
+        "/chat/rooms/preview/music-lovers",
+    ),
+    (
+        lambda c: c.common_rooms("u1"),
+        "GET",
+        "/chat/common-rooms/u1",
+        None,
+        ["limit=30"],
+    ),
+    (
         lambda c: c.private_chat_summary("u1"),
         "GET",
         "/chat/private-with/u1/shared-summary",
@@ -837,10 +856,12 @@ CASES = [
     (lambda c: c.remove_room_avatar("r1"), "DELETE", "/chat/rooms/r1/avatar"),
     (lambda c: c.remove_room_banner("r1"), "DELETE", "/chat/rooms/r1/banner"),
     (
-        lambda c: c.set_room_hidden_from("r1", "u1", hidden=True),
+        lambda c: c.set_room_hidden_from(
+            "r1", "u1", "range", from_="2026-11-28T00:00:00Z"
+        ),
         "PUT",
         "/chat/rooms/r1/hidden-from/u1",
-        {"hidden": True},
+        {"mode": "range", "from": "2026-11-28T00:00:00Z", "to": None},
     ),
     (
         lambda c: c.delete_profile_photo("p1"),
@@ -989,6 +1010,15 @@ def test_send_voice_keeps_a_path_filename_and_mime(tmp_path):
     assert call["files"]["file"] == ("note.wav", b"WAV", "audio/wav")
 
 
+def test_send_voice_uses_audio_mime_for_a_webm_path(tmp_path):
+    path = tmp_path / "voice.webm"
+    path.write_bytes(b"WEBM")
+
+    call = _call(lambda c: c.send_voice(path, room_id="r1"))
+
+    assert call["files"]["file"] == ("voice.webm", b"WEBM", "audio/webm")
+
+
 def test_send_video_note_posts_its_duration():
     call = _call(lambda c: c.send_video_note(b"VID", room_id="r1", duration=900))
 
@@ -1011,6 +1041,52 @@ def test_song_detect_posts_the_clip_as_multipart():
 def test_notifications_helper_reuses_the_list_envelope():
     call = _call(lambda c: c.mentions_and_comments(limit=2))
     _assert(call, "GET", "/notifications/mentions_comments", None, ["limit=2"])
+
+
+def test_report_user_builds_the_report_dialog_body():
+    call = _call(
+        lambda c: c.report_user(
+            "u1",
+            "spam",
+            category="spam",
+            message_ids=["m1"],
+            room_id="r1",
+            attach_recent_dm=True,
+            source="chat",
+        )
+    )
+
+    _assert(
+        call,
+        "POST",
+        "/user/u1/report",
+        {
+            "reason": "spam",
+            "category": "spam",
+            "messageIds": ["m1"],
+            "roomId": "r1",
+            "attachRecentDm": True,
+            "source": "chat",
+        },
+    )
+
+
+def test_public_playlist_uses_its_owner_and_id_path():
+    call = _call(lambda c: c.public_playlist("u1", "p1"))
+    _assert(call, "GET", "/music/playlists/public/u1/p1")
+
+
+def test_chat_image_copy_returns_blob_bytes():
+    response = FakeResponse(200, content=b"IMG")
+    session = FakeSession([response])
+    client = SessionClient("t", session=session)
+
+    assert client.chat_image_copy("https://x/a.jpg") == b"IMG"
+    call = session.last_call
+    assert call["method"] == "GET"
+    assert "/chat/image-copy?u=https%3A%2F%2Fx%2Fa.jpg" in call["url"]
+    assert call["stream"] is True
+    assert response.closed is True
 
 
 def test_file_source_returns_the_blob_body():

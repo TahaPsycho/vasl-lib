@@ -8,7 +8,7 @@ from ..models import UploadResult
 from ..signing import quote_segment
 from ..uploads import upload_file
 from ..utils import clean_params, data_of, extract_items
-from .common import _ids
+from .common import _ids, _read_blob
 
 
 class FilesMixin:
@@ -213,12 +213,7 @@ class FilesMixin:
             params={"slide": slide},
             stream=True,
         )
-        try:
-            return b"".join(chunk for chunk in response.iter_content(65536) if chunk)
-        finally:
-            close = getattr(response, "close", None)
-            if callable(close):
-                close()
+        return _read_blob(response)
 
     # -- comments ----------------------------------------------------------
 

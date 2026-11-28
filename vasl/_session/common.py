@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from ..uploads import read_source
 from ..utils import data_of
@@ -15,8 +15,8 @@ def _put_upload(
     field: str,
     source: Any,
     *,
-    filename: Any = None,
-    mime_type: Any = None,
+    filename: Optional[str] = None,
+    mime_type: Optional[str] = None,
     timeout: float = 90,
 ) -> Any:
     """PUT one image in its own multipart field (profile/room pictures).
@@ -33,6 +33,17 @@ def _put_upload(
         timeout=timeout,
     )
     return data_of(response.json())
+
+
+def _read_blob(response: Any) -> bytes:
+    """Read a streaming blob response and always close it."""
+
+    try:
+        return b"".join(chunk for chunk in response.iter_content(65536) if chunk)
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
 
 
 def _form_fields(fields: Any) -> Dict[str, str]:
