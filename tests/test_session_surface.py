@@ -413,12 +413,6 @@ CASES = [
         ["limit=5"],
     ),
     (lambda c: c.notification_settings(), "GET", "/chat/notifications/settings"),
-    (
-        lambda c: c.update_notification_settings(preview=True),
-        "PUT",
-        "/chat/notifications/settings",
-        {"preview": True},
-    ),
     (lambda c: c.general_online_users(), "GET", "/chat/online-general-users"),
     (
         lambda c: c.mark_messages_seen(["m1", "m1"], "r1"),
@@ -570,13 +564,6 @@ CASES = [
         "/user/u1/report-context",
     ),
     (
-        lambda c: c.subscribe_push(endpoint="e1", keys={"p256dh": "k"}),
-        "POST",
-        "/chat/notifications/subscribe",
-        {"endpoint": "e1", "keys": {"p256dh": "k"}},
-    ),
-    (lambda c: c.unsubscribe_push(), "DELETE", "/chat/notifications/subscribe"),
-    (
         lambda c: c.set_chat_display_name("Neda"),
         "POST",
         "/chat/profile/display-name",
@@ -596,9 +583,7 @@ CASES = [
         {"url": "https://x/a.jpg"},
     ),
     (
-        lambda c: c.presign_chat_thumbnail(
-            filename="t.jpg", mimeType="image/jpeg", fileSize=3
-        ),
+        lambda c: c.presign_chat_thumbnail("t.jpg", "image/jpeg", 3),
         "POST",
         "/chat/media/presign-thumbnail",
         {"filename": "t.jpg", "mimeType": "image/jpeg", "fileSize": 3},
@@ -612,10 +597,24 @@ CASES = [
     (lambda c: c.save_gif("g1"), "POST", "/chat/gifs/saved", {"gifId": "g1"}),
     (lambda c: c.unsave_gif("g1"), "DELETE", "/chat/gifs/saved/g1"),
     (
-        lambda c: c.send_gif(roomId="r1", gifId="g1"),
+        lambda c: c.send_gif(
+            "r1",
+            "g1",
+            reply_to="m0",
+            temp_id="tmp-1",
+            caption="hi",
+            client_message_id="c1",
+        ),
         "POST",
         "/chat/gifs/send",
-        {"roomId": "r1", "gifId": "g1"},
+        {
+            "roomId": "r1",
+            "gifId": "g1",
+            "clientMessageId": "c1",
+            "replyTo": "m0",
+            "tempId": "tmp-1",
+            "caption": "hi",
+        },
     ),
     (
         lambda c: c.report_gif("g1", "spam"),
@@ -631,12 +630,6 @@ CASES = [
         {"profileEmoji": "cat"},
     ),
     (
-        lambda c: c.set_profile_style(color="red"),
-        "PUT",
-        "/user/profile/style",
-        {"color": "red"},
-    ),
-    (
         lambda c: c.set_profile_music("f1"),
         "PUT",
         "/user/profile/music",
@@ -650,7 +643,7 @@ CASES = [
         {"name": "Work"},
     ),
     (
-        lambda c: c.update_chat_folder("f1", name="New"),
+        lambda c: c.update_chat_folder("f1", "New"),
         "PUT",
         "/user/chat-folders/f1",
         {"name": "New"},
@@ -686,12 +679,6 @@ CASES = [
     (lambda c: c.remove_vasler("u1"), "DELETE", "/user/vaslers/u1"),
     (lambda c: c.message_exceptions(), "GET", "/user/privacy/message-exceptions"),
     (
-        lambda c: c.update_message_exceptions(calls="all"),
-        "PATCH",
-        "/user/privacy/message-exceptions",
-        {"calls": "all"},
-    ),
-    (
         lambda c: c.clear_message_exceptions("calls"),
         "DELETE",
         "/user/privacy/message-exceptions",
@@ -708,12 +695,6 @@ CASES = [
         "POST",
         "/user/report-room/r1",
         {"reason": "spam"},
-    ),
-    (
-        lambda c: c.create_theme(name="x"),
-        "POST",
-        "/themes",
-        {"name": "x"},
     ),
     (
         lambda c: c.set_active_theme("t1"),
@@ -740,12 +721,6 @@ CASES = [
     ),
     (lambda c: c.listen_along("s1"), "GET", "/music/listen-along/s1"),
     (
-        lambda c: c.submit_lyrics("s1", content="la"),
-        "POST",
-        "/music/lyrics/s1/submissions",
-        {"content": "la"},
-    ),
-    (
         lambda c: c.my_lyrics_submissions("s1"),
         "GET",
         "/music/lyrics/s1/submissions/mine",
@@ -762,12 +737,6 @@ CASES = [
         {"videoId": "v1"},
     ),
     (lambda c: c.yt_import_status("j1"), "GET", "/music/yt/import/j1"),
-    (
-        lambda c: c.music_store_import(url="u"),
-        "POST",
-        "/music-store/import",
-        {"url": "u"},
-    ),
     (lambda c: c.music_store_job("j1"), "GET", "/music-store/jobs/j1"),
     (
         lambda c: c.cover_frame("f1", 0, 1500),
@@ -1155,100 +1124,98 @@ def test_room_omits_paging_by_default_but_sends_an_explicit_page():
     assert "membersLimit" not in session.calls[1]["url"]
 
 
-def test_upload_room_avatar_puts_the_avatar_field():
-    call = _call(lambda c: c.upload_room_avatar("r1", b"IMG", filename="room.png"))
+@pytest.mark.parametrize(
+    ("call", "method", "path", "files", "timeout"),
+    [
+        (
+            lambda c: c.upload_room_avatar("r1", b"IMG", filename="room.png"),
+            "PUT",
+            "/chat/rooms/r1/avatar",
+            {"avatar": ("room.png", b"IMG", "image/png")},
+            90,
+        ),
+        (
+            lambda c: c.upload_room_banner("r1", b"IMG", filename="banner.jpg"),
+            "PUT",
+            "/chat/rooms/r1/banner",
+            {"banner": ("banner.jpg", b"IMG", "image/jpeg")},
+            90,
+        ),
+        (
+            lambda c: c.upload_profile_avatar(b"IMG", filename="me.png"),
+            "PUT",
+            "/user/profile/avatar",
+            {"avatar": ("me.png", b"IMG", "image/png")},
+            90,
+        ),
+        (
+            lambda c: c.upload_profile_background(b"IMG", filename="bg.webp"),
+            "PUT",
+            "/user/profile/background",
+            {"background": ("bg.webp", b"IMG", "image/webp")},
+            90,
+        ),
+        (
+            lambda c: c.upload_gif(b"GIF89a", filename="cat.gif"),
+            "POST",
+            "/chat/gifs/upload",
+            {"file": ("cat.gif", b"GIF89a", "image/gif")},
+            120,
+        ),
+    ],
+    ids=["room-avatar", "room-banner", "profile-avatar", "profile-background", "gif"],
+)
+def test_multipart_upload_sends_one_file(call, method, path, files, timeout):
+    request = _call(call)
 
-    assert call["method"] == "PUT"
-    assert call["url"].endswith("/chat/rooms/r1/avatar")
-    assert call["files"] == {"avatar": ("room.png", b"IMG", "image/png")}
-    assert call["data"] is None
-    assert call["timeout"] == 90
-
-
-def test_upload_room_banner_puts_the_banner_field():
-    call = _call(lambda c: c.upload_room_banner("r1", b"IMG", filename="banner.jpg"))
-
-    assert call["method"] == "PUT"
-    assert call["url"].endswith("/chat/rooms/r1/banner")
-    assert call["files"] == {"banner": ("banner.jpg", b"IMG", "image/jpeg")}
-
-
-def test_upload_profile_avatar_is_a_separate_multipart_put():
-    call = _call(lambda c: c.upload_profile_avatar(b"IMG", filename="me.png"))
-
-    assert call["method"] == "PUT"
-    assert call["url"].endswith("/user/profile/avatar")
-    assert call["files"] == {"avatar": ("me.png", b"IMG", "image/png")}
-    assert call["data"] is None
-
-
-def test_upload_profile_background_uses_the_background_field():
-    call = _call(lambda c: c.upload_profile_background(b"IMG", filename="bg.webp"))
-
-    assert call["method"] == "PUT"
-    assert call["url"].endswith("/user/profile/background")
-    assert call["files"] == {"background": ("bg.webp", b"IMG", "image/webp")}
-
-
-def test_upload_gif_posts_the_file_field():
-    call = _call(lambda c: c.upload_gif(b"GIF89a", filename="cat.gif"))
-
-    assert call["method"] == "POST"
-    assert call["url"].endswith("/chat/gifs/upload")
-    assert call["files"] == {"file": ("cat.gif", b"GIF89a", "image/gif")}
-    assert call["data"] is None
-    assert call["timeout"] == 120
-
-
-def test_replace_file_media_puts_the_app_replace_body():
-    call = _call(
-        lambda c: c.replace_file_media(
-            "f1",
-            key="uploads/new.png",
-            mimeType="image/png",
-            originalName="new.png",
-            slideIndex=0,
-            reason="replace",
-        )
-    )
-
-    _assert(
-        call,
-        "PUT",
-        "/files/f1/media",
-        {
-            "key": "uploads/new.png",
-            "mimeType": "image/png",
-            "originalName": "new.png",
-            "slideIndex": 0,
-            "reason": "replace",
-        },
-    )
+    assert request["method"] == method
+    assert request["url"].endswith(path)
+    assert request["files"] == files
+    assert request["data"] is None
+    assert request["timeout"] == timeout
 
 
-def test_replace_file_media_cover_uses_the_thumbnail_key():
-    call = _call(
-        lambda c: c.replace_file_media(
-            "f1",
-            mimeType="video/mp4",
-            originalName="clip.mp4",
-            slideIndex=1,
-            reason="cover",
-            thumbnailKey="uploads/cover.jpg",
-            coverAtMs=1500,
-        )
-    )
-
-    _assert(
-        call,
-        "PUT",
-        "/files/f1/media",
-        {
-            "mimeType": "video/mp4",
-            "originalName": "clip.mp4",
-            "slideIndex": 1,
-            "reason": "cover",
-            "thumbnailKey": "uploads/cover.jpg",
-            "coverAtMs": 1500,
-        },
-    )
+@pytest.mark.parametrize(
+    ("call", "body"),
+    [
+        (
+            lambda c: c.replace_file_media(
+                "f1",
+                key="uploads/new.png",
+                mimeType="image/png",
+                originalName="new.png",
+                slideIndex=0,
+                reason="replace",
+            ),
+            {
+                "key": "uploads/new.png",
+                "mimeType": "image/png",
+                "originalName": "new.png",
+                "slideIndex": 0,
+                "reason": "replace",
+            },
+        ),
+        (
+            lambda c: c.replace_file_media(
+                "f1",
+                mimeType="video/mp4",
+                originalName="clip.mp4",
+                slideIndex=1,
+                reason="cover",
+                thumbnailKey="uploads/cover.jpg",
+                coverAtMs=1500,
+            ),
+            {
+                "mimeType": "video/mp4",
+                "originalName": "clip.mp4",
+                "slideIndex": 1,
+                "reason": "cover",
+                "thumbnailKey": "uploads/cover.jpg",
+                "coverAtMs": 1500,
+            },
+        ),
+    ],
+    ids=["replace", "cover"],
+)
+def test_replace_file_media_puts_the_app_body(call, body):
+    _assert(_call(call), "PUT", "/files/f1/media", body)

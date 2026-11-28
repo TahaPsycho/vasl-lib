@@ -141,14 +141,6 @@ class MusicMixin:
             self.transport.get(f"/music/listen-along/{quote_segment(song_id)}")
         )
 
-    def submit_lyrics(self, song_id: str, **fields: Any) -> Any:
-        return data_of(
-            self.transport.post(
-                f"/music/lyrics/{quote_segment(song_id)}/submissions",
-                json_body=fields,
-            )
-        )
-
     def my_lyrics_submissions(self, song_id: str) -> Any:
         return data_of(
             self.transport.get(
@@ -168,13 +160,6 @@ class MusicMixin:
 
     def yt_import_status(self, job_id: str) -> Any:
         return data_of(self.transport.get(f"/music/yt/import/{quote_segment(job_id)}"))
-
-    def music_store_import(self, **fields: Any) -> Any:
-        """Start a store import; the app's payload is forwarded unchanged."""
-
-        return data_of(
-            self.transport.post("/music-store/import", json_body=fields, timeout=120)
-        )
 
     def music_store_job(self, job_id: str) -> Any:
         return data_of(self.transport.get(f"/music-store/jobs/{quote_segment(job_id)}"))
