@@ -1114,11 +1114,15 @@ def test_chat_image_copy_returns_blob_bytes():
     response = FakeResponse(200, content=b"IMG")
     session = FakeSession([response])
     client = SessionClient("t", session=session)
+    url = "https://cdn.v-storage.cloud/chat-files/123/photo.png"
 
-    assert client.chat_image_copy("https://x/a.jpg") == b"IMG"
+    assert client.chat_image_copy(url) == b"IMG"
     call = session.last_call
     assert call["method"] == "GET"
-    assert "/chat/image-copy?u=https%3A%2F%2Fx%2Fa.jpg" in call["url"]
+    assert (
+        "/chat/image-copy?u=https%3A%2F%2Fcdn.v-storage.cloud%2Fchat-files%2F123%2Fphoto.png"
+        in call["url"]
+    )
     assert call["stream"] is True
     assert response.closed is True
 
