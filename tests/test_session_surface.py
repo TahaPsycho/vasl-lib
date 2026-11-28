@@ -5,6 +5,7 @@ a renamed field fails here instead of at runtime against the live server.
 """
 
 import json
+from datetime import datetime, timezone
 
 from conftest import FakeResponse, FakeSession
 
@@ -203,10 +204,17 @@ CASES = [
         {},
     ),
     (
-        lambda c: c.schedule_message(roomId="r1", content="hi"),
+        lambda c: c.schedule_message(
+            "r1", send_at="2026-12-01T10:00:00Z", content="hi", client_id="c1"
+        ),
         "POST",
         "/chat/scheduled",
-        {"roomId": "r1", "content": "hi"},
+        {
+            "roomId": "r1",
+            "sendAt": "2026-12-01T10:00:00Z",
+            "clientId": "c1",
+            "content": "hi",
+        },
     ),
     (
         lambda c: c.send_scheduled_now("s1"),
@@ -269,6 +277,22 @@ def test_new_session_routes():
         body = case[3] if len(case) > 3 else None
         query = case[4] if len(case) > 4 else None
         _assert(_call(func), method, path, body, query)
+
+
+def test_schedule_message_serialises_datetime_and_generates_client_id():
+    call = _call(
+        lambda c: c.schedule_message(
+            "r1",
+            send_at=datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc),
+            content="hi",
+        )
+    )
+
+    body = json.loads(call["data"])
+    assert body["sendAt"] == "2026-12-01T10:00:00+00:00"
+    assert len(body["clientId"]) == 36 and body["clientId"].count("-") == 4
+    assert body["roomId"] == "r1"
+    assert body["content"] == "hi"
 
 
 def test_song_detect_posts_the_clip_as_multipart():

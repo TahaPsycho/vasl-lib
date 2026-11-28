@@ -438,7 +438,7 @@ print(result.file_id, result.public_url, result.size)
 
 **بدنه‌های استخراج‌شده در برابر pass-through**
 
-مسیر و بدنهٔ `unblock_user` (همان `POST /user/:id/block` با `{"block": false}`)، `unreact` (`DELETE` بدون بدنه؛ ایموجی انتخاب نمی‌شود)، `answer_story_question` (`{"text": …}`) و بازی/نظرسنجی (`game_move` فقط `{"move": …}`، `resign`/`decline`/`close`/`send-now` بدون بدنه) از باندل وب استخراج و اصلاح شده‌اند. برای `post_text` و `schedule_message` باندل فقط نشان می‌دهد که کل آبجکت پاس داده می‌شود؛ بنابراین payload بدون افزودن یا تغییر هیچ فیلدی ارسال می‌شود و کلیدها مسؤولیت فراخوان‌کننده هستند.
+مسیر و بدنهٔ `unblock_user` (همان `POST /user/:id/block` با `{"block": false}`)، `unreact` (`DELETE` بدون بدنه؛ ایموجی انتخاب نمی‌شود)، `answer_story_question` (`{"text": …}`) و بازی/نظرسنجی (`game_move` فقط `{"move": …}`، `resign`/`decline`/`close`/`send-now` بدون بدنه) از باندل وب استخراج و اصلاح شده‌اند. `schedule_message` در باندل وب با `{roomId, sendAt, clientId, content}` (و به‌صورت اختیاری `replyTo`/`attachments`/`location`) ساخته می‌شود و `sendAt` ایزو است؛ متد SDK همین قرارداد را با `send_at` و `client_id` خودساز پیاده می‌کند. برای `post_text` باندل فقط نشان می‌دهد که کل آبجکت پاس داده می‌شود؛ بنابراین payload بدون افزودن یا تغییر هیچ فیلدی ارسال می‌شود و کلیدها مسؤولیت فراخوان‌کننده هستند.
 
 ---
 
