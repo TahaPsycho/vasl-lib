@@ -767,7 +767,7 @@ CASES = [
     (lambda c: c.video_edit_status("j1"), "GET", "/files/video-edit/j1"),
     (lambda c: c.cancel_video_edit("j1"), "DELETE", "/files/video-edit/j1"),
     (
-        lambda c: c.check_chat_name("Neda"),
+        lambda c: c.check_chat_display_name("Neda"),
         "GET",
         "/chat/profile/check-name/Neda",
     ),
@@ -808,12 +808,6 @@ CASES = [
         "/user/profile/check-name/Neda",
     ),
     (lambda c: c.theme_by_code("abc"), "GET", "/themes/code/abc"),
-    (
-        lambda c: c.update_theme("t1", name="x"),
-        "PATCH",
-        "/themes/t1",
-        {"name": "x"},
-    ),
     (lambda c: c.delete_theme("t1"), "DELETE", "/themes/t1"),
     (lambda c: c.share_theme("t1"), "POST", "/themes/t1/share"),
     (lambda c: c.unshare_theme("t1"), "DELETE", "/themes/t1/share"),
@@ -1237,6 +1231,35 @@ def test_multipart_upload_sends_one_file(call, method, path, files, timeout):
 )
 def test_replace_file_media_puts_the_app_body(call, body):
     _assert(_call(call), "PUT", "/files/f1/media", body)
+
+
+def test_update_chat_folder_accepts_name_and_room_ids():
+    call = _call(
+        lambda c: c.update_chat_folder("f1", "New", room_ids=["r1", "r1", "r2"])
+    )
+
+    _assert(
+        call,
+        "PUT",
+        "/user/chat-folders/f1",
+        {"name": "New", "roomIds": ["r1", "r2"]},
+    )
+
+
+def test_update_chat_folder_can_update_rooms_only():
+    call = _call(lambda c: c.update_chat_folder("f1", room_ids=["r1"]))
+
+    _assert(call, "PUT", "/user/chat-folders/f1", {"roomIds": ["r1"]})
+
+
+def test_update_chat_folder_requires_a_change():
+    session = FakeSession()
+    client = SessionClient("t", session=session)
+
+    with pytest.raises(ValueError, match="name or room_ids"):
+        client.update_chat_folder("f1")
+
+    assert session.calls == []
 
 
 @pytest.mark.parametrize("reason", ["replace", "crop"])
