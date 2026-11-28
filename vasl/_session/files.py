@@ -148,6 +148,24 @@ class FilesMixin:
     def delete_file(self, file_id: str) -> Any:
         return self.transport.delete(f"/files/{quote_segment(file_id)}")
 
+    def replace_file_media(self, file_id: str, **fields: Any) -> Any:
+        """Replace a post's media record (``PUT /files/:id/media``, JSON).
+
+        The app sends ``mimeType``, ``originalName`` and ``slideIndex`` plus:
+
+        * ``reason="replace"``/``"crop"`` and the new storage ``key``;
+        * ``reason="cover"`` and the ``thumbnailKey`` (optional ``coverAtMs``).
+
+        The payload is forwarded unchanged; the server rejects a replace/crop
+        without a valid ``key`` ("invalid file key").
+        """
+
+        return data_of(
+            self.transport.request_json(
+                "PUT", f"/files/{quote_segment(file_id)}/media", json_body=fields
+            )
+        )
+
     def share_link(self, file_id: str) -> Any:
         return self.transport.get(f"/files/{quote_segment(file_id)}/share-link")
 

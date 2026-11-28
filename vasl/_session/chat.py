@@ -586,6 +586,24 @@ class ChatMixin:
     def unsave_gif(self, gif_id: str) -> Any:
         return self.transport.delete(f"/chat/gifs/saved/{quote_segment(gif_id)}")
 
+    def upload_gif(
+        self,
+        payload: Any,
+        *,
+        filename: Optional[str] = None,
+        mime_type: Optional[str] = None,
+    ) -> Any:
+        """Upload a GIF (``POST /chat/gifs/upload``, multipart field ``file``)."""
+
+        data, name, detected = read_source(payload, filename)
+        response = self.transport.request(
+            "POST",
+            "/chat/gifs/upload",
+            files={"file": (name, data, mime_type or detected)},
+            timeout=120,
+        )
+        return data_of(response.json())
+
     def send_gif(self, **fields: Any) -> Any:
         """Send a GIF; the app forwards ``{roomId, gifId, …}`` unchanged."""
 

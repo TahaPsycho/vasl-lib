@@ -228,18 +228,27 @@ class RoomsMixin:
     def remove_room_music(self, room_id: str) -> Any:
         return self.transport.delete(self._room_path(room_id, "/music"))
 
-    def room(self, room_id: str, *, members_limit: Optional[int] = None) -> Any:
+    def room(
+        self,
+        room_id: str,
+        *,
+        members_page: Optional[int] = None,
+        members_limit: Optional[int] = None,
+    ) -> Any:
         """``GET /chat/rooms/:id/info`` — public room record.
 
         The URL is the room's ``roomId`` (``room_...``), not the Mongo ``_id``
         that also appears in :meth:`my_rooms`; the ``_id`` form answers 404.
         ``/info`` does not include the caller's role: use :meth:`room_state`
-        (``/init``) or :meth:`room_role` for that.
+        (``/init``) or :meth:`room_role` for that. The member page is omitted
+        unless the caller asks for one.
         """
 
         payload = self.transport.get(
             self._room_path(room_id, "/info"),
-            params=clean_params({"membersLimit": members_limit}),
+            params=clean_params(
+                {"membersPage": members_page, "membersLimit": members_limit}
+            ),
         )
         data = data_of(payload)
         if isinstance(data, dict) and isinstance(data.get("room"), dict):

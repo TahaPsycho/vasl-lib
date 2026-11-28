@@ -811,6 +811,13 @@ CASES = [
         ["limit=30"],
     ),
     (
+        lambda c: c.room("r1", members_page=2, members_limit=1),
+        "GET",
+        "/chat/rooms/r1/info",
+        None,
+        ["membersPage=2", "membersLimit=1"],
+    ),
+    (
         lambda c: c.private_chat_summary("u1"),
         "GET",
         "/chat/private-with/u1/shared-summary",
@@ -1102,6 +1109,21 @@ def test_file_source_returns_the_blob_body():
     assert response.closed is True
 
 
+def test_room_omits_paging_by_default_but_sends_an_explicit_page():
+    session = FakeSession(
+        [FakeResponse(200, {"data": {}}), FakeResponse(200, {"data": {}})]
+    )
+    client = SessionClient("t", session=session)
+
+    client.room("r1")
+    client.room("r1", members_page=1)
+
+    assert "membersPage" not in session.calls[0]["url"]
+    assert "membersLimit" not in session.calls[0]["url"]
+    assert "membersPage=1" in session.calls[1]["url"]
+    assert "membersLimit" not in session.calls[1]["url"]
+
+
 def test_upload_room_avatar_puts_the_avatar_field():
     call = _call(lambda c: c.upload_room_avatar("r1", b"IMG", filename="room.png"))
 
@@ -1135,3 +1157,67 @@ def test_upload_profile_background_uses_the_background_field():
     assert call["method"] == "PUT"
     assert call["url"].endswith("/user/profile/background")
     assert call["files"] == {"background": ("bg.webp", b"IMG", "image/webp")}
+
+
+def test_upload_gif_posts_the_file_field():
+    call = _call(lambda c: c.upload_gif(b"GIF89a", filename="cat.gif"))
+
+    assert call["method"] == "POST"
+    assert call["url"].endswith("/chat/gifs/upload")
+    assert call["files"] == {"file": ("cat.gif", b"GIF89a", "image/gif")}
+    assert call["data"] is None
+    assert call["timeout"] == 120
+
+
+def test_replace_file_media_puts_the_app_replace_body():
+    call = _call(
+        lambda c: c.replace_file_media(
+            "f1",
+            key="uploads/new.png",
+            mimeType="image/png",
+            originalName="new.png",
+            slideIndex=0,
+            reason="replace",
+        )
+    )
+
+    _assert(
+        call,
+        "PUT",
+        "/files/f1/media",
+        {
+            "key": "uploads/new.png",
+            "mimeType": "image/png",
+            "originalName": "new.png",
+            "slideIndex": 0,
+            "reason": "replace",
+        },
+    )
+
+
+def test_replace_file_media_cover_uses_the_thumbnail_key():
+    call = _call(
+        lambda c: c.replace_file_media(
+            "f1",
+            mimeType="video/mp4",
+            originalName="clip.mp4",
+            slideIndex=1,
+            reason="cover",
+            thumbnailKey="uploads/cover.jpg",
+            coverAtMs=1500,
+        )
+    )
+
+    _assert(
+        call,
+        "PUT",
+        "/files/f1/media",
+        {
+            "mimeType": "video/mp4",
+            "originalName": "clip.mp4",
+            "slideIndex": 1,
+            "reason": "cover",
+            "thumbnailKey": "uploads/cover.jpg",
+            "coverAtMs": 1500,
+        },
+    )
