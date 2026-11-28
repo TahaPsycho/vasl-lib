@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Dict, Optional
 from uuid import uuid4
 
@@ -199,14 +200,38 @@ class ChatMixin:
             )
         )
 
-    def search_room_messages(self, room_id: str, query: str, **params: Any) -> Any:
-        """Search inside one room; extra filters (``from``, ``before``,
-        ``since``, ``until``, ``mentions``) pass through unchanged."""
+    def search_room_messages(
+        self,
+        room_id: str,
+        query: str,
+        *,
+        sender: Optional[str] = None,
+        mentions_me: bool = False,
+        before: Optional[str] = None,
+        since: Optional[str] = None,
+        until: Optional[str] = None,
+        resume: Optional[str] = None,
+    ) -> Any:
+        """Search inside one room with the app's filter names.
+
+        ``sender`` is sent as ``from`` and ``mentions_me`` as
+        ``mentions=me``, matching the web client's mapping.
+        """
 
         return data_of(
             self.transport.get(
                 f"/chat/messages/{quote_segment(room_id)}/search",
-                params=clean_params({"q": query, **params}),
+                params=clean_params(
+                    {
+                        "q": query,
+                        "from": sender,
+                        "mentions": "me" if mentions_me else None,
+                        "before": before,
+                        "since": since,
+                        "until": until,
+                        "resume": resume,
+                    }
+                ),
             )
         )
 
@@ -577,10 +602,26 @@ class ChatMixin:
         ``replyTo``, ``attachments`` and ``location``. ``send_at`` is an ISO
         timestamp or a timezone-aware ``datetime`` (the app sends UTC);
         ``client_id`` defaults to a fresh UUID so a retried schedule is not
-        created twice. ``extra`` is merged last for fields newer than this SDK.
+        created twice. ``extra`` accepts only fields newer than this SDK;
+        passing a reserved key (``roomId``, ``sendAt``, …) raises ``TypeError``
+        instead of silently overwriting the explicit arguments.
         """
 
-        when = send_at.isoformat() if hasattr(send_at, "isoformat") else str(send_at)
+        reserved = {
+            "roomId",
+            "sendAt",
+            "clientId",
+            "content",
+            "replyTo",
+            "attachments",
+            "location",
+        }
+        clashing = reserved.intersection(extra)
+        if clashing:
+            names = ", ".join(sorted(clashing))
+            raise TypeError(f"reserved schedule field(s) passed via extra: {names}")
+
+        when = send_at.isoformat() if isinstance(send_at, datetime) else str(send_at)
         body: Dict[str, Any] = {
             "roomId": str(room_id),
             "sendAt": when,
