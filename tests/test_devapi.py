@@ -122,13 +122,19 @@ def test_upload_falls_back_to_camel_case_when_rejected():
     result = api.uploads.upload(b"data", filename="a.txt", name="A", tags=["x"])
 
     assert result.file_id == "f1"
-    assert json.loads(session.calls[-1]["data"]) == {"key": "k1", "name": "A", "tags": ["x"]}
+    assert json.loads(session.calls[-1]["data"]) == {
+        "key": "k1",
+        "name": "A",
+        "tags": ["x"],
+    }
 
 
 def test_upload_batch_posts_the_file_list():
     session = FakeSession([FakeResponse(200, {"results": [{"ok": True}]})])
     api = DevClient("vsk_live_abc_secret", session=session)
-    api.uploads.batch([{"filename": "a.mp3", "mime_type": "audio/mpeg", "file_size": 3}])
+    api.uploads.batch(
+        [{"filename": "a.mp3", "mime_type": "audio/mpeg", "file_size": 3}]
+    )
 
     call = session.last_call
     assert call["method"] == "POST"
