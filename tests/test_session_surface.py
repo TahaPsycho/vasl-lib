@@ -1046,6 +1046,18 @@ def test_notifications_helper_reuses_the_list_envelope():
     _assert(call, "GET", "/notifications/mentions_comments", None, ["limit=2"])
 
 
+def test_common_rooms_forwards_cursor_and_limit():
+    call = _call(lambda c: c.common_rooms("u1", cursor="c1", limit=10))
+
+    _assert(
+        call,
+        "GET",
+        "/chat/common-rooms/u1",
+        None,
+        ["limit=10", "cursor=c1"],
+    )
+
+
 def test_report_user_builds_the_report_dialog_body():
     call = _call(
         lambda c: c.report_user(
@@ -1072,6 +1084,12 @@ def test_report_user_builds_the_report_dialog_body():
             "source": "chat",
         },
     )
+
+
+def test_report_user_omits_a_room_without_messages():
+    call = _call(lambda c: c.report_user("u1", "spam", room_id="r1"))
+
+    _assert(call, "POST", "/user/u1/report", {"reason": "spam"})
 
 
 def test_public_playlist_uses_its_owner_and_id_path():
