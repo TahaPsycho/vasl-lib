@@ -277,10 +277,15 @@ CASES = [
     (lambda c: c.room_call("r1"), "GET", "/calls/room/r1/vc"),
     (lambda c: c.song_detect_status("j1"), "GET", "/files/song-detect/j1"),
     (
-        lambda c: c.send_message("r1", "hi", replyTo="m0"),
+        lambda c: c.send_message("r1", "hi", client_message_id="c1", replyTo="m0"),
         "POST",
         "/chat/messages",
-        {"content": "hi", "roomId": "r1", "replyTo": "m0"},
+        {
+            "content": "hi",
+            "roomId": "r1",
+            "clientMessageId": "c1",
+            "replyTo": "m0",
+        },
     ),
     (
         lambda c: c.send_sticker("c1", stickerId="s1"),
@@ -349,7 +354,13 @@ CASES = [
         "/files/presign-thumbnail",
         {"filename": "t.jpg", "mimeType": "image/jpeg", "fileSize": 10},
     ),
-    (lambda c: c.cover_frames("f1"), "GET", "/files/f1/cover-frames"),
+    (
+        lambda c: c.cover_frames("f1", 2),
+        "GET",
+        "/files/f1/cover-frames",
+        None,
+        ["slide=2"],
+    ),
     (
         lambda c: c.set_display_name("Neda"),
         "PUT",
@@ -926,11 +937,27 @@ def test_accept_game_handles_missing_and_string_supports():
     )
 
 
-def test_send_sticker_generates_a_client_message_id():
-    call = _call(lambda c: c.send_sticker(stickerId="s1"))
+def test_send_sticker_reuses_temp_id_or_generates_a_client_message_id():
+    session = FakeSession(
+        [FakeResponse(200, {"data": {}}), FakeResponse(200, {"data": {}})]
+    )
+    client = SessionClient("t", session=session)
+
+    client.send_sticker(stickerId="s1", tempId="tmp-1")
+    client.send_sticker(stickerId="s1")
+
+    reused = json.loads(session.calls[0]["data"])
+    generated = json.loads(session.calls[1]["data"])
+    assert reused["clientMessageId"] == "tmp-1"
+    assert str(UUID(generated["clientMessageId"])) == generated["clientMessageId"]
+
+
+def test_send_message_generates_a_client_message_id():
+    call = _call(lambda c: c.send_message("r1", "hi"))
 
     body = json.loads(call["data"])
-    assert body["stickerId"] == "s1"
+    assert body["roomId"] == "r1"
+    assert body["content"] == "hi"
     assert str(UUID(body["clientMessageId"])) == body["clientMessageId"]
 
 

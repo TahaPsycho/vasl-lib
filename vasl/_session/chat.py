@@ -13,16 +13,27 @@ from .common import _form_fields, _ids, _read_blob
 
 
 class ChatMixin:
-    def send_message(self, room_id: str, content: str = "", **fields: Any) -> Any:
+    def send_message(
+        self,
+        room_id: str,
+        content: str = "",
+        *,
+        client_message_id: Optional[str] = None,
+        **fields: Any,
+    ) -> Any:
         """Send a chat message (``POST /chat/messages``).
 
         The app sends ``{content, roomId}`` plus optional ``replyTo``,
         ``tempId``, ``poll`` or ``location``-style fields, so ``fields``
-        reaches the body unchanged.
+        reaches the body unchanged. A ``clientMessageId`` is always present:
+        the explicit value, a field supplied by the caller, or a fresh UUID.
         """
 
         body: Dict[str, Any] = {"content": content, "roomId": str(room_id)}
         body.update(fields)
+        body["clientMessageId"] = (
+            client_message_id or body.get("clientMessageId") or str(uuid4())
+        )
         return data_of(self.transport.post("/chat/messages", json_body=body))
 
     def _send_multipart(
@@ -154,15 +165,18 @@ class ChatMixin:
     ) -> Any:
         """Send a sticker (``POST /chat/send-sticker``).
 
-        The app forwards the sticker payload and adds a ``clientMessageId``
-        (a fresh UUID when the caller does not pass one).
+        The app forwards the sticker payload and adds a ``clientMessageId``,
+        preferring the caller's explicit value or the payload's
+        ``clientMessageId``/``tempId`` before generating a UUID.
         """
 
         body: Dict[str, Any] = dict(fields)
-        if client_message_id is not None:
-            body["clientMessageId"] = client_message_id
-        else:
-            body.setdefault("clientMessageId", str(uuid4()))
+        body["clientMessageId"] = str(
+            client_message_id
+            or body.get("clientMessageId")
+            or body.get("tempId")
+            or uuid4()
+        )
         return data_of(self.transport.post("/chat/send-sticker", json_body=body))
 
     def edit_message(self, message_id: str, new_text: str) -> Any:

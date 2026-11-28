@@ -65,11 +65,14 @@ class FilesMixin:
             self.transport.post("/files/presign-thumbnail", json_body=fields)
         )
 
-    def cover_frames(self, file_id: str) -> Any:
-        """Candidate cover frames for a video (``GET …/cover-frames``)."""
+    def cover_frames(self, file_id: str, slide: int = 0) -> Any:
+        """Candidate cover frames for a video slide (``GET …/cover-frames``)."""
 
         return data_of(
-            self.transport.get(f"/files/{quote_segment(file_id)}/cover-frames")
+            self.transport.get(
+                f"/files/{quote_segment(file_id)}/cover-frames",
+                params={"slide": slide},
+            )
         )
 
     def cover_frame(self, file_id: str, slide_index: int, at_ms: int) -> Any:
