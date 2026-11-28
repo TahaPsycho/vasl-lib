@@ -11,6 +11,34 @@ from .common import _ids
 
 
 class ChatMixin:
+    def send_message(self, room_id: str, content: str = "", **fields: Any) -> Any:
+        """Send a chat message (``POST /chat/messages``).
+
+        The app sends ``{content, roomId}`` plus optional ``replyTo``,
+        ``tempId``, ``poll`` or ``location``-style fields, so ``fields``
+        reaches the body unchanged.
+        """
+
+        body: Dict[str, Any] = {"content": content, "roomId": str(room_id)}
+        body.update(fields)
+        return data_of(self.transport.post("/chat/messages", json_body=body))
+
+    def send_sticker(
+        self, client_message_id: Optional[str] = None, **fields: Any
+    ) -> Any:
+        """Send a sticker (``POST /chat/send-sticker``).
+
+        The app forwards the sticker payload and adds a ``clientMessageId``
+        (a fresh UUID when the caller does not pass one).
+        """
+
+        body: Dict[str, Any] = dict(fields)
+        if client_message_id is not None:
+            body["clientMessageId"] = client_message_id
+        else:
+            body.setdefault("clientMessageId", str(uuid4()))
+        return data_of(self.transport.post("/chat/send-sticker", json_body=body))
+
     def edit_message(self, message_id: str, new_text: str) -> Any:
         """Edit a message body (same ``PUT /chat/messages`` the web app uses)."""
 
@@ -100,6 +128,75 @@ class ChatMixin:
         if as_file:
             body["asFile"] = True
         return data_of(self.transport.post("/chat/media/presign", json_body=body))
+
+    def discover_rooms(self, query: Optional[str] = None) -> Any:
+        """Search public rooms/channels (``GET /chat/discover``)."""
+
+        return data_of(
+            self.transport.get("/chat/discover", params=clean_params({"q": query}))
+        )
+
+    def recommended_rooms(self) -> Any:
+        return data_of(self.transport.get("/chat/recommendations"))
+
+    def global_top(self) -> Any:
+        return data_of(self.transport.get("/chat/global-top"))
+
+    def chat_profile(self) -> Any:
+        """The chat-side profile (``GET /chat/profile``)."""
+
+        return data_of(self.transport.get("/chat/profile"))
+
+    def open_private_chat(self, user_id: str) -> Any:
+        """Get or create the one-to-one room with ``user_id``."""
+
+        return data_of(
+            self.transport.post(
+                "/chat/private-chat", json_body={"targetUserId": str(user_id)}
+            )
+        )
+
+    def saved_messages_room(self) -> Any:
+        """Get or create the personal saved-messages room (no body)."""
+
+        return data_of(self.transport.post("/chat/saved-messages-room"))
+
+    def create_room_check(self, **params: Any) -> Any:
+        """Check a room name/id before creating it."""
+
+        return data_of(
+            self.transport.get("/chat/rooms/create-check", params=clean_params(params))
+        )
+
+    # -- stickers ----------------------------------------------------------
+
+    def stickers(self, page: int = 1, limit: int = 20) -> Any:
+        return data_of(
+            self.transport.get("/chat/stickers", params={"page": page, "limit": limit})
+        )
+
+    def frequent_stickers(self) -> Any:
+        return data_of(self.transport.get("/chat/stickers/frequent"))
+
+    def popular_stickers(self, page: int = 1, limit: int = 20) -> Any:
+        return data_of(
+            self.transport.get(
+                "/chat/stickers/popular", params={"page": page, "limit": limit}
+            )
+        )
+
+    def search_stickers(self, query: str, page: int = 1, limit: int = 20) -> Any:
+        return data_of(
+            self.transport.get(
+                "/chat/stickers/search",
+                params={"q": query, "page": page, "limit": limit},
+            )
+        )
+
+    def use_sticker(self, **fields: Any) -> Any:
+        """Record a sticker use; ``fields`` is the app's payload unchanged."""
+
+        return data_of(self.transport.post("/chat/stickers/use", json_body=fields))
 
     def vote_poll(self, message_id: str, options: Any) -> Any:
         """Vote on a poll message; ``options`` is a zero-based option index
