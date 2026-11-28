@@ -336,6 +336,16 @@ class MusicMixin:
     def saved_playlists(self) -> Any:
         return data_of(self.transport.get("/music/playlists/saved"))
 
+    def public_playlist(self, owner_user_id: str, playlist_id: str) -> Any:
+        """A public playlist by owner and id (``GET …/playlists/public``)."""
+
+        return data_of(
+            self.transport.get(
+                f"/music/playlists/public/{quote_segment(owner_user_id)}/"
+                f"{quote_segment(playlist_id)}"
+            )
+        )
+
     def playlist_collaborators(self, playlist_id: str) -> Any:
         return data_of(
             self.transport.get(

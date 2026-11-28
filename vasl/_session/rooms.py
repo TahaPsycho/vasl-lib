@@ -59,6 +59,13 @@ class RoomsMixin:
                     return str(room_id)
         return None
 
+    def room_preview(self, slug_or_id: str) -> Any:
+        """Public preview of a room before joining (``GET …/preview``)."""
+
+        return data_of(
+            self.transport.get(f"/chat/rooms/preview/{quote_segment(slug_or_id)}")
+        )
+
     def create_room(self, name: str, **fields: Any) -> Any:
         """``POST /chat/rooms`` — create a group or channel."""
 
@@ -154,14 +161,30 @@ class RoomsMixin:
     def remove_room_banner(self, room_id: str) -> Any:
         return self.transport.delete(self._room_path(room_id, "/banner"))
 
-    def set_room_hidden_from(self, room_id: str, user_id: str, **fields: Any) -> Any:
-        """Hide the room from a user (``PUT …/hidden-from/:user``)."""
+    def set_room_hidden_from(
+        self,
+        room_id: str,
+        user_id: str,
+        mode: str,
+        *,
+        from_: Optional[str] = None,
+        to: Optional[str] = None,
+    ) -> Any:
+        """Hide messages from a member (``PUT …/hidden-from/:user``).
 
+        ``mode`` is ``none``, ``all`` or ``range``. A range carries ISO
+        ``from_``/``to`` bounds; ``to=None`` means through the present.
+        """
+
+        body: Dict[str, Any] = {"mode": mode}
+        if mode == "range":
+            body["from"] = from_
+            body["to"] = to
         return data_of(
             self.transport.request_json(
                 "PUT",
                 self._user_path(room_id, user_id, "/hidden-from"),
-                json_body=fields,
+                json_body=body,
             )
         )
 

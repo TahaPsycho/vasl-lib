@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 from ..signing import quote_segment
 from ..utils import clean_params, data_of, extract_items
@@ -251,6 +251,40 @@ class SocialMixin:
 
         return data_of(
             self.transport.get(f"/user/{quote_segment(user_id)}/report-context")
+        )
+
+    def report_user(
+        self,
+        user_id: str,
+        reason: str = "",
+        *,
+        category: Optional[str] = None,
+        message_ids: Any = None,
+        room_id: Optional[str] = None,
+        attach_recent_dm: bool = False,
+        source: Optional[str] = None,
+    ) -> Any:
+        """Report an account (``POST /user/:id/report``).
+
+        ``message_ids``/``room_id`` attach reported messages; the room id is
+        only sent when messages are attached, matching the report dialog.
+        """
+
+        body: Dict[str, Any] = {"reason": str(reason)}
+        if category:
+            body["category"] = category
+        if message_ids:
+            body["messageIds"] = _ids(message_ids)
+            if room_id:
+                body["roomId"] = str(room_id)
+        if attach_recent_dm:
+            body["attachRecentDm"] = True
+        if source:
+            body["source"] = source
+        return data_of(
+            self.transport.post(
+                f"/user/{quote_segment(user_id)}/report", json_body=body
+            )
         )
 
     def themes_mine(self) -> Any:
