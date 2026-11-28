@@ -286,6 +286,16 @@ def test_new_session_routes():
         _assert(_call(func), method, path, body, query)
 
 
+def test_accept_game_handles_missing_and_string_supports():
+    _assert(_call(lambda c: c.accept_game("m1")), "POST", "/chat/games/m1/accept", {})
+    _assert(
+        _call(lambda c: c.accept_game("m1", "chess")),
+        "POST",
+        "/chat/games/m1/accept",
+        {"supports": ["chess"]},
+    )
+
+
 def test_schedule_message_serialises_datetime_and_generates_client_id():
     call = _call(
         lambda c: c.schedule_message(
