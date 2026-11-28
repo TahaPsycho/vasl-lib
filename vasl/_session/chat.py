@@ -287,8 +287,8 @@ class ChatMixin:
 
         return data_of(self.transport.get("/chat/profile"))
 
-    def check_chat_name(self, name: str) -> Any:
-        """Availability check for a chat display name."""
+    def check_chat_display_name(self, name: str) -> Any:
+        """Availability check for the chat display name."""
 
         return data_of(
             self.transport.get(f"/chat/profile/check-name/{quote_segment(name)}")

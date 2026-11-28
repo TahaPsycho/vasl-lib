@@ -154,12 +154,31 @@ class SocialMixin:
             self.transport.post("/user/chat-folders", json_body={"name": name})
         )
 
-    def update_chat_folder(self, folder_id: str, name: str) -> Any:
+    def update_chat_folder(
+        self,
+        folder_id: str,
+        name: Optional[str] = None,
+        *,
+        room_ids: Any = None,
+    ) -> Any:
+        """Rename a chat folder and/or replace its rooms.
+
+        The app's ``PUT /user/chat-folders/:id`` accepts ``name`` and
+        ``roomIds``; send whichever fields are supplied.
+        """
+
+        body: Dict[str, Any] = {}
+        if name is not None:
+            body["name"] = name
+        if room_ids is not None:
+            body["roomIds"] = _ids(room_ids)
+        if not body:
+            raise ValueError("update_chat_folder requires name or room_ids")
         return data_of(
             self.transport.request_json(
                 "PUT",
                 f"/user/chat-folders/{quote_segment(folder_id)}",
-                json_body={"name": name},
+                json_body=body,
             )
         )
 
@@ -282,11 +301,6 @@ class SocialMixin:
 
     def theme_by_code(self, code: str) -> Any:
         return data_of(self.transport.get(f"/themes/code/{quote_segment(code)}"))
-
-    def update_theme(self, theme_id: str, **fields: Any) -> Any:
-        return data_of(
-            self.transport.patch(f"/themes/{quote_segment(theme_id)}", json_body=fields)
-        )
 
     def delete_theme(self, theme_id: str) -> Any:
         return self.transport.delete(f"/themes/{quote_segment(theme_id)}")
