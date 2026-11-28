@@ -419,7 +419,8 @@ print(result.file_id, result.public_url, result.size)
 
 - آدرس مستندشده `https://vasl.club/api/v1` است، ولی این هاست الان گواهی TLS منقضی دارد (بررسی ۲۰۲۶-۱۱-۲۶)؛ پیش‌فرض کتابخانه همان میزبان کارکننده است. با `VASL_DEV_BASE` یا `base_url=` به هاست مستند وصل شوید.
 - `uploads.batch` تازه است (مجوز `upload.batch`).
-- قرارداد آپلود به snake_case تغییر کرده (بالا).
+- قرارداد آپلود به snake_case تغییر کرده (بالا) و `uploads.presign/finalize` دیگر پارامتر `legacy=` ندارند؛ برگشت خودکار به camelCase فقط وقتی رخ می‌دهد که سرور بدنه را نامعتبر بداند.
+- `SessionClient` به هسته (شناسه، ورود، URL، دانلود) و mixinهای دامنه‌ای در `vasl/_session/` تقسیم شد؛ `from vasl.session import SessionClient` بدون تغییر است.
 - لنگرهای جست‌وجو حالا `q` را هم شامل می‌شوند؛ `year_from`/`year_to`، `duration_min`/`_max`، `bitrate_min`، `has_lyrics`، `language`، `min_plays`/`min_likes`/`min_upvotes`، `sort` و `fields` مستند شده‌اند. `next_cursor` فقط با `sort="newest"` می‌آید. `/search/vasls` هم `media`، `has_poll`، `is_revasl`، `min_views` و `min_upvotes` گرفته است.
 
 **API نشست — گروه‌های تازه**
@@ -434,6 +435,10 @@ print(result.file_id, result.public_url, result.size)
 - vpoints: `transfer_vpoints`، `topup_vpoints`، `active_topup`، `cancel_topup`، `vpoints_transactions`.
 - روم: `create_room`، `leave_room`، `delete_room`، `room_media`، `room_photos`، `room_summary`، `room_unread`، `mark_room_read`، `active_members`، موسیقی روم.
 - متفرقه: `song_detect`، `invite_collab`/`accept_collab`، `upload_limits`، `notification_tab_counts`، `mentions_and_comments`، `leaderboard`، `block_user`، `room_call`.
+
+**بدنه‌های استخراج‌شده در برابر pass-through**
+
+مسیر و بدنهٔ `unblock_user` (همان `POST /user/:id/block` با `{"block": false}`)، `unreact` (`DELETE` بدون بدنه؛ ایموجی انتخاب نمی‌شود)، `answer_story_question` (`{"text": …}`) و بازی/نظرسنجی (`game_move` فقط `{"move": …}`، `resign`/`decline`/`close`/`send-now` بدون بدنه) از باندل وب استخراج و اصلاح شده‌اند. برای `post_text` و `schedule_message` باندل فقط نشان می‌دهد که کل آبجکت پاس داده می‌شود؛ بنابراین payload بدون افزودن یا تغییر هیچ فیلدی ارسال می‌شود و کلیدها مسؤولیت فراخوان‌کننده هستند.
 
 ---
 
@@ -467,7 +472,7 @@ print(result.file_id, result.public_url, result.size)
 | پروفایل | `me`، `change_password` | `/user/profile` |
 | منشن | `user_by_mention` | `/chat/users/mention-search?q=` |
 | فید | `feed`، `liked_files` | `/files`، `/files/liked` |
-| فایل | `file`، `upload`، `delete_file`، `share_link`، `like_file`، `upvote_file`، `file_voters`، `activity` | `/files…` |
+| فایل | `file`، `upload`، `delete_file`، `share_link`، `like_file`، `upvote_file`، `vote_file_poll`، `file_voters`، `activity` | `/files…` |
 | کامنت/استوری | `file_comments`، `comment_file`، `pin_comment`، `stories`، `user_stories`، `vote_story_poll`، `comment_story` | `/files…` |
 | کالاب/تشخیص | `invite_collab`، `accept_collab`، `song_detect`، `song_detect_status` | `/files…` |
 | چت | `public_rooms`، `my_rooms`، `join_room`، `room_messages`، `create_room`، `leave_room` | `/chat/rooms…` |
@@ -608,6 +613,7 @@ vasl-sdk/
 │   ├── captcha.py     # حل‌کنندهٔ Cap PoW (FNV-1a + xorshift32 + SHA-256)
 │   ├── devapi.py      # DevClient + منابع /api/v1
 │   ├── session.py     # SessionClient برای /api
+│   ├── _session/      # mixinهای دامنه‌ای SessionClient
 │   ├── realtime.py    # Realtime روی Socket.IO
 │   ├── bot.py         # VaslBot، Context، Message، Command
 │   └── cli.py         # دستور vasl

@@ -1,0 +1,264 @@
+"""Messages, reactions, polls, games and scheduled messages."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, Optional
+
+from ..signing import quote_segment
+from ..utils import clean_params, data_of
+from .common import _ids
+
+
+class ChatMixin:
+    def edit_message(self, message_id: str, new_text: str) -> Any:
+        """Edit a message body (same ``PUT /chat/messages`` the web app uses)."""
+
+        return self.transport.request_json(
+            "PUT",
+            "/chat/messages",
+            json_body={"messageId": str(message_id), "newText": str(new_text)},
+        )
+
+    def delete_message(self, message_id: str) -> Any:
+        """Delete one chat message (bot cleanup, TTL notices)."""
+
+        return self.transport.delete(f"/chat/messages/{quote_segment(message_id)}")
+
+    def delete_message_for_me(self, message_ids: Any) -> Any:
+        """Hide messages from this account only (they stay for everyone else)."""
+
+        return self.transport.post(
+            "/chat/messages/delete-for-me", json_body={"messageIds": _ids(message_ids)}
+        )
+
+    def forward_messages(
+        self, message_ids: Any, target_room_id: str, **extra: Any
+    ) -> Any:
+        body = {"messageIds": _ids(message_ids), "targetRoomId": str(target_room_id)}
+        body.update(extra)
+        return self.transport.post("/chat/messages/forward", json_body=body)
+
+    def react(self, message_id: str, emoji: str) -> Any:
+        return self.transport.post(
+            f"/chat/messages/{quote_segment(message_id)}/reactions",
+            json_body={"emoji": str(emoji)},
+        )
+
+    def unreact(self, message_id: str) -> Any:
+        """Remove your reaction with an **empty** body.
+
+        The web client's ``removeReaction`` sends ``DELETE …/reactions`` with
+        no payload at all, so no emoji is selected here: this clears your
+        reaction on the message rather than one specific emoji.
+        """
+
+        return self.transport.delete(
+            f"/chat/messages/{quote_segment(message_id)}/reactions"
+        )
+
+    def reactions(
+        self,
+        message_id: str,
+        *,
+        emoji: Optional[str] = None,
+        cursor: Optional[str] = None,
+        limit: int = 50,
+    ) -> Any:
+        """Reactors of a message (``GET …/reactions``, the app's defaults)."""
+
+        return data_of(
+            self.transport.get(
+                f"/chat/messages/{quote_segment(message_id)}/reactions",
+                params=clean_params({"emoji": emoji, "cursor": cursor, "limit": limit}),
+            )
+        )
+
+    def seen_by(self, message_id: str, cursor: Optional[str] = None) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/chat/seen-by/{quote_segment(message_id)}",
+                params=clean_params({"cursor": cursor}),
+            )
+        )
+
+    def presign_chat_media(
+        self,
+        filename: str,
+        mime_type: str,
+        file_size: int,
+        *,
+        as_file: bool = False,
+    ) -> Any:
+        """Presign a chat attachment (``POST /chat/media/presign``)."""
+
+        body: Dict[str, Any] = {
+            "filename": filename,
+            "mimeType": mime_type,
+            "fileSize": int(file_size),
+        }
+        if as_file:
+            body["asFile"] = True
+        return data_of(self.transport.post("/chat/media/presign", json_body=body))
+
+    def vote_poll(self, message_id: str, options: Any) -> Any:
+        """Vote on a poll message; ``options`` is an option id or a list."""
+
+        if isinstance(options, (str, int)):
+            options = [options]
+        return self.transport.post(
+            f"/chat/polls/{quote_segment(message_id)}/vote",
+            json_body={"options": list(options)},
+        )
+
+    def retract_poll_vote(self, message_id: str) -> Any:
+        return self.transport.delete(f"/chat/polls/{quote_segment(message_id)}/vote")
+
+    def close_poll(self, message_id: str) -> Any:
+        return self.transport.post(
+            f"/chat/polls/{quote_segment(message_id)}/close", json_body={}
+        )
+
+    def poll_states(self, message_ids: Any) -> Any:
+        """Current tally for several poll messages in one request."""
+
+        return data_of(
+            self.transport.post(
+                "/chat/polls/state", json_body={"messageIds": _ids(message_ids)}
+            )
+        )
+
+    def poll_voters(
+        self,
+        message_id: str,
+        option: Optional[str] = None,
+        cursor: Optional[str] = None,
+    ) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/chat/polls/{quote_segment(message_id)}/voters",
+                params=clean_params({"option": option, "cursor": cursor}),
+            )
+        )
+
+    # -- games (chess, xo, rps, connect4, memory) --------------------------
+
+    def invite_game(self, room_id: str, game_type: str = "chess") -> Any:
+        """Send a game invitation card into a room."""
+
+        return data_of(
+            self.transport.post(
+                "/chat/games/invite",
+                json_body={"roomId": str(room_id), "gameType": str(game_type)},
+            )
+        )
+
+    def accept_game(self, message_id: str, supports: Optional[Any] = None) -> Any:
+        if isinstance(supports, str):
+            supports = [supports]
+        body: Dict[str, Any] = {}
+        if supports is not None:
+            body["supports"] = list(supports)
+        return data_of(
+            self.transport.post(
+                f"/chat/games/{quote_segment(message_id)}/accept", json_body=body
+            )
+        )
+
+    def decline_game(self, message_id: str) -> Any:
+        """Decline an invite; the HTTP fallback posts an empty object."""
+
+        return data_of(
+            self.transport.post(
+                f"/chat/games/{quote_segment(message_id)}/decline",
+                json_body={},
+            )
+        )
+
+    def game_move(self, message_id: str, move: Any) -> Any:
+        """Play a move; the shape of ``move`` depends on the game.
+
+        The REST fallback posts ``{"move": …}`` only (the message id is in
+        the path); the socket payload carries ``messageId`` separately.
+        """
+
+        return data_of(
+            self.transport.post(
+                f"/chat/games/{quote_segment(message_id)}/move",
+                json_body={"move": move},
+            )
+        )
+
+    def resign_game(self, message_id: str) -> Any:
+        """Resign a game; the REST fallback posts an empty object."""
+
+        return data_of(
+            self.transport.post(
+                f"/chat/games/{quote_segment(message_id)}/resign",
+                json_body={},
+            )
+        )
+
+    def game(self, message_id: str) -> Any:
+        """Current board/state for a game message."""
+
+        return data_of(self.transport.get(f"/chat/games/{quote_segment(message_id)}"))
+
+    # -- scheduled messages and posts --------------------------------------
+
+    def schedule_message(self, **fields: Any) -> Any:
+        """``POST /chat/scheduled`` — pass the body through unchanged.
+
+        The client posts the scheduled-message object it built
+        (``scheduleMessage: (body) => POST /chat/scheduled``); the bundle does
+        not spell out its keys, so this performs no renaming and adds no
+        defaults. Send the same fields the app would.
+        """
+
+        return data_of(self.transport.post("/chat/scheduled", json_body=fields))
+
+    def scheduled_counts(self) -> Any:
+        return data_of(self.transport.get("/chat/scheduled/counts"))
+
+    def scheduled_in_room(self, room_id: str) -> Any:
+        return data_of(
+            self.transport.get(f"/chat/scheduled/room/{quote_segment(room_id)}")
+        )
+
+    def update_scheduled(self, scheduled_id: str, **fields: Any) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PATCH",
+                f"/chat/scheduled/{quote_segment(scheduled_id)}",
+                json_body=fields,
+            )
+        )
+
+    def send_scheduled_now(self, scheduled_id: str) -> Any:
+        """Publish a scheduled message immediately (no request body)."""
+
+        return self.transport.post(
+            f"/chat/scheduled/{quote_segment(scheduled_id)}/send-now"
+        )
+
+    def delete_scheduled(self, scheduled_id: str) -> Any:
+        return self.transport.delete(f"/chat/scheduled/{quote_segment(scheduled_id)}")
+
+    def scheduled_files(self, **params: Any) -> Any:
+        return data_of(
+            self.transport.get("/files/scheduled", params=clean_params(params))
+        )
+
+    def update_scheduled_file(self, file_id: str, **fields: Any) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PATCH", f"/files/scheduled/{quote_segment(file_id)}", json_body=fields
+            )
+        )
+
+    def publish_scheduled_file(self, file_id: str) -> Any:
+        return self.transport.post(
+            f"/files/scheduled/{quote_segment(file_id)}/publish-now", json_body={}
+        )
+
+    def delete_scheduled_file(self, file_id: str) -> Any:
+        return self.transport.delete(f"/files/scheduled/{quote_segment(file_id)}")

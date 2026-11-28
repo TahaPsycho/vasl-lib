@@ -377,23 +377,22 @@ class UploadsResource(_Resource):
     def quota(self) -> Any:
         return self._client._get("/uploads/quota")
 
-    def presign(
-        self, filename: str, mime_type: str, file_size: int, *, legacy: bool = False
-    ) -> Any:
-        """Reserve quota and get an upload URL (``legacy`` = camelCase body)."""
+    def presign(self, filename: str, mime_type: str, file_size: int) -> Any:
+        """Reserve quota and get an upload URL (documented snake_case body)."""
 
-        body = {"filename": filename, "file_size": int(file_size)}
-        if legacy:
-            body["mimeType"] = mime_type
-            body["fileSize"] = body.pop("file_size")
-        else:
-            body["mime_type"] = mime_type
-        return self._client._post("/uploads/presign", json_body=body)
+        return self._client._post(
+            "/uploads/presign",
+            json_body={
+                "filename": filename,
+                "mime_type": mime_type,
+                "file_size": int(file_size),
+            },
+        )
 
-    def finalize(self, key: str, *, legacy: bool = False, **fields: Any) -> Any:
-        """Turn a stored object into a file record (``legacy`` = ``key`` body)."""
+    def finalize(self, key: str, **fields: Any) -> Any:
+        """Turn a stored object into a file record (``storage_key`` body)."""
 
-        body: Dict[str, Any] = {"key" if legacy else "storage_key": key}
+        body: Dict[str, Any] = {"storage_key": key}
         body.update(fields)
         return self._client._post("/uploads/finalize", json_body=body)
 

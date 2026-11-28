@@ -39,7 +39,13 @@ CASES = [
         "/user/profile/pinned-vasls",
         {"fileIds": ["a", "b"]},
     ),
-    (lambda c: c.leaderboard(limit=5), "GET", "/user/leaderboard/score", None, ["limit=5"]),
+    (
+        lambda c: c.leaderboard(limit=5),
+        "GET",
+        "/user/leaderboard/score",
+        None,
+        ["limit=5"],
+    ),
     (lambda c: c.blocked_users(), "GET", "/user/blocked"),
     (lambda c: c.upload_limits(), "GET", "/app/upload-limits"),
     (
@@ -70,9 +76,38 @@ CASES = [
         "/files/seen",
         {"fileIds": ["f1"]},
     ),
-    (lambda c: c.post_text("hi"), "POST", "/files/text", {"content": "hi"}),
+    (
+        lambda c: c.post_text(content="hi"),
+        "POST",
+        "/files/text",
+        {"content": "hi"},
+    ),
+    (
+        lambda c: c.block_user("u1"),
+        "POST",
+        "/user/u1/block",
+        {"block": True},
+    ),
+    (
+        lambda c: c.unblock_user("u1"),
+        "POST",
+        "/user/u1/block",
+        {"block": False},
+    ),
     (lambda c: c.like_file("f1"), "POST", "/files/f1/like", {}),
-    (lambda c: c.file_comments("f1", limit=3), "GET", "/files/f1/comments", None, ["limit=3"]),
+    (
+        lambda c: c.vote_file_poll("f1", 2),
+        "POST",
+        "/files/f1/poll/vote",
+        {"optionIndex": 2},
+    ),
+    (
+        lambda c: c.file_comments("f1", limit=3),
+        "GET",
+        "/files/f1/comments",
+        None,
+        ["limit=3"],
+    ),
     (
         lambda c: c.set_comments_closed("f1", False),
         "PUT",
@@ -129,6 +164,14 @@ CASES = [
         "/chat/messages/m1/reactions",
         {"emoji": "fire"},
     ),
+    (lambda c: c.unreact("m1"), "DELETE", "/chat/messages/m1/reactions"),
+    (
+        lambda c: c.reactions("m1", emoji="fire", cursor="c1", limit=10),
+        "GET",
+        "/chat/messages/m1/reactions",
+        None,
+        ["emoji=fire", "cursor=c1", "limit=10"],
+    ),
     (
         lambda c: c.vote_poll("m1", "o1"),
         "POST",
@@ -151,7 +194,13 @@ CASES = [
         lambda c: c.game_move("m1", {"from": "e2"}),
         "POST",
         "/chat/games/m1/move",
-        {"messageId": "m1", "move": {"from": "e2"}},
+        {"move": {"from": "e2"}},
+    ),
+    (
+        lambda c: c.resign_game("m1"),
+        "POST",
+        "/chat/games/m1/resign",
+        {},
     ),
     (
         lambda c: c.schedule_message(roomId="r1", content="hi"),
@@ -163,7 +212,6 @@ CASES = [
         lambda c: c.send_scheduled_now("s1"),
         "POST",
         "/chat/scheduled/s1/send-now",
-        {},
     ),
     (
         lambda c: c.music_charts("month"),
