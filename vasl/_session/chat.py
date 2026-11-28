@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
+from uuid import uuid4
 
 from ..signing import quote_segment
 from ..utils import clean_params, data_of
@@ -165,7 +166,11 @@ class ChatMixin:
         )
 
     def decline_game(self, message_id: str) -> Any:
-        """Decline an invite; the HTTP fallback posts an empty object."""
+        """Decline an invite as the invited opponent (empty object body).
+
+        The challenger cannot decline: the API answers ``403`` asking them to
+        delete the invite message instead (see :meth:`delete_message`).
+        """
 
         return data_of(
             self.transport.post(
@@ -205,16 +210,43 @@ class ChatMixin:
 
     # -- scheduled messages and posts --------------------------------------
 
-    def schedule_message(self, **fields: Any) -> Any:
-        """``POST /chat/scheduled`` — pass the body through unchanged.
+    def schedule_message(
+        self,
+        room_id: str,
+        *,
+        send_at: Any,
+        content: str = "",
+        client_id: Optional[str] = None,
+        reply_to: Optional[Any] = None,
+        attachments: Optional[Any] = None,
+        location: Optional[Any] = None,
+        **extra: Any,
+    ) -> Any:
+        """Schedule a chat message (``POST /chat/scheduled``).
 
-        The client posts the scheduled-message object it built
-        (``scheduleMessage: (body) => POST /chat/scheduled``); the bundle does
-        not spell out its keys, so this performs no renaming and adds no
-        defaults. Send the same fields the app would.
+        The app sends ``{roomId, sendAt, clientId, content}`` plus optional
+        ``replyTo``, ``attachments`` and ``location``. ``send_at`` is an ISO
+        timestamp (a ``datetime`` is converted); ``client_id`` defaults to a
+        fresh UUID so a retried schedule is not created twice. ``extra`` is
+        merged last for fields newer than this SDK.
         """
 
-        return data_of(self.transport.post("/chat/scheduled", json_body=fields))
+        body: Dict[str, Any] = {
+            "roomId": str(room_id),
+            "sendAt": send_at.isoformat()
+            if hasattr(send_at, "isoformat")
+            else str(send_at),
+            "clientId": client_id or str(uuid4()),
+            "content": content,
+        }
+        if reply_to is not None:
+            body["replyTo"] = reply_to
+        if attachments is not None:
+            body["attachments"] = list(attachments)
+        if location is not None:
+            body["location"] = location
+        body.update(extra)
+        return data_of(self.transport.post("/chat/scheduled", json_body=body))
 
     def scheduled_counts(self) -> Any:
         return data_of(self.transport.get("/chat/scheduled/counts"))
