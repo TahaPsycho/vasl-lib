@@ -12,7 +12,7 @@ only when the server rejects it as invalid.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from .errors import APIError, ValidationError
 from .http import Transport, put_object
@@ -35,22 +35,24 @@ def read_source(source: Any, filename: Optional[str] = None) -> Tuple[bytes, str
     return data, name, guess_mime(name)
 
 
-def _accepted(transport: Transport, path: str, bodies: List[Dict[str, Any]]) -> Any:
-    """POST the first body the server accepts.
+def _with_fallback(
+    transport: Transport,
+    path: str,
+    body: Dict[str, Any],
+    legacy: Optional[Dict[str, Any]] = None,
+) -> Any:
+    """POST ``body``, retrying once with ``legacy`` on a validation rejection.
 
-    Only a *validation* rejection moves on to the next spelling: quota,
-    permission and rate-limit errors are real answers and must not be retried.
+    Only an *invalid body* rejection moves on to the other spelling: quota,
+    permission and rate-limit errors are real answers and are raised as-is.
     """
 
-    last: Optional[ValidationError] = None
-    for index, body in enumerate(bodies):
-        try:
-            return transport.post(path, json_body=body)
-        except ValidationError as exc:
-            last = exc
-            if index + 1 == len(bodies):
-                raise
-    raise last or APIError(f"{path} rejected every request body")
+    try:
+        return transport.post(path, json_body=body)
+    except ValidationError:
+        if legacy is None:
+            raise
+        return transport.post(path, json_body=legacy)
 
 
 def upload_file(
@@ -76,14 +78,14 @@ def upload_file(
 
     camel = {"filename": name, "mimeType": content_type, "fileSize": len(data)}
     if snake_case:
-        snake = {
+        primary = {
             "filename": name,
             "mime_type": content_type,
             "file_size": len(data),
         }
-        presign = _accepted(transport, presign_path, [snake, camel])
+        presign = _with_fallback(transport, presign_path, primary, camel)
     else:
-        presign = _accepted(transport, presign_path, [camel])
+        presign = _with_fallback(transport, presign_path, camel)
 
     upload_url, key, public_url = parse_presign(presign)
     if not upload_url or not key:
@@ -97,14 +99,20 @@ def upload_file(
 
     extra = {k: v for k, v in (metadata or {}).items() if v is not None}
     if snake_case:
-        bodies = [{**{"storage_key": key}, **extra}, {**{"key": key}, **extra}]
+        finalize = _with_fallback(
+            transport,
+            finalize_path,
+            {"storage_key": key, **extra},
+            {"key": key, **extra},
+        )
     else:
-        bodies = [{**{"key": key}, **extra}]
-    finalize = _accepted(transport, finalize_path, bodies)
+        finalize = _with_fallback(transport, finalize_path, {"key": key, **extra})
 
     final = data_of(finalize)
     if public_url is None and isinstance(final, dict):
-        public_url = final.get("publicUrl") or final.get("public_url") or final.get("url")
+        public_url = (
+            final.get("publicUrl") or final.get("public_url") or final.get("url")
+        )
     return UploadResult(
         file_id=parse_file_id(finalize),
         public_url=public_url,

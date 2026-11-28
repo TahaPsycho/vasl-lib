@@ -416,8 +416,11 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 ## What's new in 0.2.0 (API review, 2026-11)
 
 - The documented developer base is `https://vasl.club/api/v1`, but that host currently serves an expired TLS certificate (checked 2026-11-26); the SDK keeps the working host as its default. Point `VASL_DEV_BASE` or `base_url=` at the documented host when it is reachable.
+- `uploads.presign/finalize` no longer take `legacy=`; the fallback to camelCase is automatic and fires only when the server rejects the documented body as invalid.
+- `SessionClient` is split into a core (identity, auth, URLs, downloads) plus domain mixins under `vasl/_session/`; `from vasl.session import SessionClient` is unchanged.
 - New `POST /uploads/batch` (`uploads.batch`), the snake_case upload contract (above), and search anchors that now include `q` (plus `year_from`, `duration_min`, `has_lyrics`, `language`, `min_plays`, `sort`, `fields`; `next_cursor` only with `sort="newest"`). `/search/vasls` also filters `media`, `has_poll`, `is_revasl`, `min_views`, `min_upvotes`.
 - New session groups: chat games (chess, xo, rps, connect4, memory), polls, stories, post comments, message forward/delete-for-me/reactions/seen-by, scheduled messages and posts, music queue/resong/charts/daily mixes/playlist collaborators/lyrics, vpoints transfers and top-ups, room media/summary/read-state, song detection, post collaborations, upload limits, notification tabs, leaderboard and room call state.
+- Bundle-verified bodies vs. pass-through: `unblock_user` is the same `POST /user/:id/block` with `{"block": false}` (not `DELETE`), `unreact` sends `DELETE …/reactions` with no body (it clears your reaction, no emoji), `answer_story_question` sends `{"text": …}`, and the game/poll calls match the app (`game_move` sends only `{"move": …}`; resign/decline/close/send-now carry no body). For `post_text` and `schedule_message` the bundle only shows the whole object being forwarded, so the payload is sent unchanged and its keys are the caller's responsibility.
 
 ---
 
@@ -451,7 +454,7 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 | Profile | `me`, `change_password` | `/user/profile` |
 | Mentions | `user_by_mention` | `/chat/users/mention-search?q=` |
 | Feed | `feed`, `liked_files` | `/files`, `/files/liked` |
-| Files | `file`, `upload`, `delete_file`, `share_link`, `like_file`, `upvote_file`, `file_voters`, `activity` | `/files…` |
+| Files | `file`, `upload`, `delete_file`, `share_link`, `like_file`, `upvote_file`, `vote_file_poll`, `file_voters`, `activity` | `/files…` |
 | Comments/stories | `file_comments`, `comment_file`, `pin_comment`, `stories`, `user_stories`, `vote_story_poll`, `comment_story` | `/files…` |
 | Collab/detect | `invite_collab`, `accept_collab`, `song_detect`, `song_detect_status` | `/files…` |
 | Chat | `public_rooms`, `my_rooms`, `join_room`, `room_messages`, `create_room`, `leave_room` | `/chat/rooms…` |
@@ -592,6 +595,7 @@ vasl-sdk/
 │   ├── captcha.py     # Cap PoW solver (FNV-1a + xorshift32 + SHA-256)
 │   ├── devapi.py      # DevClient + /api/v1 resources
 │   ├── session.py     # SessionClient for /api
+│   ├── _session/      # SessionClient domain mixins
 │   ├── realtime.py    # Realtime over Socket.IO
 │   ├── bot.py         # VaslBot, Context, Message, Command
 │   └── cli.py         # the vasl command
