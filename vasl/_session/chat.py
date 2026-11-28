@@ -147,6 +147,80 @@ class ChatMixin:
 
         return data_of(self.transport.get("/chat/profile"))
 
+    def notification_settings(self) -> Any:
+        return data_of(self.transport.get("/chat/notifications/settings"))
+
+    def update_notification_settings(self, **fields: Any) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PUT", "/chat/notifications/settings", json_body=fields
+            )
+        )
+
+    def general_online_users(self) -> Any:
+        return data_of(self.transport.get("/chat/online-general-users"))
+
+    def subscribe_push(self, **fields: Any) -> Any:
+        """Register a Web Push subscription; the app's payload is forwarded."""
+
+        return data_of(
+            self.transport.post("/chat/notifications/subscribe", json_body=fields)
+        )
+
+    def unsubscribe_push(self) -> Any:
+        return self.transport.delete("/chat/notifications/subscribe")
+
+    def mark_messages_seen(self, message_ids: Any, room_id: str) -> Any:
+        return data_of(
+            self.transport.post(
+                "/chat/messages/mark-seen",
+                json_body={"messageIds": _ids(message_ids), "roomId": str(room_id)},
+            )
+        )
+
+    def newer_messages(self, room_id: str, after_id: str, limit: int = 30) -> Any:
+        """Messages after a known id (``GET …/newer``)."""
+
+        return data_of(
+            self.transport.get(
+                f"/chat/messages/{quote_segment(room_id)}/newer",
+                params={"afterId": str(after_id), "limit": limit},
+            )
+        )
+
+    def messages_around(self, message_id: str, around_id: str, limit: int = 25) -> Any:
+        """A window of messages around another message."""
+
+        return data_of(
+            self.transport.get(
+                f"/chat/messages/{quote_segment(message_id)}/around/"
+                f"{quote_segment(around_id)}",
+                params={"limit": limit},
+            )
+        )
+
+    def search_room_messages(self, room_id: str, query: str, **params: Any) -> Any:
+        """Search inside one room; extra filters (``from``, ``before``,
+        ``since``, ``until``, ``mentions``) pass through unchanged."""
+
+        return data_of(
+            self.transport.get(
+                f"/chat/messages/{quote_segment(room_id)}/search",
+                params=clean_params({"q": query, **params}),
+            )
+        )
+
+    def message_date_anchor(self, room_id: str, at: Any) -> Any:
+        """Jump target for a date; ``at`` is an ISO string or datetime."""
+
+        when = at.isoformat() if hasattr(at, "isoformat") else str(at)
+        return data_of(
+            self.transport.get(
+                f"/chat/messages/{quote_segment(room_id)}/date-anchor",
+                params={"at": when},
+            )
+        )
+
     def open_private_chat(self, user_id: str) -> Any:
         """Get or create the one-to-one room with ``user_id``."""
 
@@ -160,6 +234,112 @@ class ChatMixin:
         """Get or create the personal saved-messages room (no body)."""
 
         return data_of(self.transport.post("/chat/saved-messages-room"))
+
+    def set_chat_display_name(self, name: str) -> Any:
+        """Set the display name shown in chat (a chat-specific route)."""
+
+        return data_of(
+            self.transport.post(
+                "/chat/profile/display-name", json_body={"displayName": name}
+            )
+        )
+
+    def delete_private_chat(self, room_id: str, delete_for_both: bool = False) -> Any:
+        return self.transport.delete(
+            f"/chat/private/{quote_segment(room_id)}",
+            params={"deleteForBoth": bool(delete_for_both)},
+        )
+
+    def remove_attachment(self, message_id: str, url: str) -> Any:
+        """Remove one album item from a message (``{url}``)."""
+
+        return data_of(
+            self.transport.post(
+                f"/chat/messages/{quote_segment(message_id)}/attachments/remove",
+                json_body={"url": url},
+            )
+        )
+
+    def presign_chat_thumbnail(self, **fields: Any) -> Any:
+        """Presign a chat media thumbnail (filename/mimeType/fileSize)."""
+
+        return data_of(
+            self.transport.post("/chat/media/presign-thumbnail", json_body=fields)
+        )
+
+    def room_mentions(
+        self, room_id: str, after: Optional[str] = None, limit: int = 100
+    ) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/chat/rooms/{quote_segment(room_id)}/mentions",
+                params=clean_params({"after": after, "limit": limit}),
+            )
+        )
+
+    def check_mentions(self, room_id: str, message_ids: Any) -> Any:
+        return data_of(
+            self.transport.post(
+                f"/chat/rooms/{quote_segment(room_id)}/mentions/check",
+                json_body={"messageIds": _ids(message_ids)},
+            )
+        )
+
+    def room_hidden_from(self, room_id: str) -> Any:
+        return data_of(
+            self.transport.get(f"/chat/rooms/{quote_segment(room_id)}/hidden-from")
+        )
+
+    def check_room_custom_id(self, room_id: str, value: str) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/chat/rooms/{quote_segment(room_id)}/custom-id-available",
+                params={"value": value},
+            )
+        )
+
+    def unread_rooms(self) -> Any:
+        return data_of(self.transport.get("/chat/rooms/unread-only"))
+
+    def rooms_with_unread(
+        self,
+        since: Optional[str] = None,
+        full: bool = False,
+        limit: Optional[int] = None,
+        before: Optional[str] = None,
+    ) -> Any:
+        return data_of(
+            self.transport.get(
+                "/chat/rooms/with-unread",
+                params=clean_params(
+                    {
+                        "since": since,
+                        "full": "1" if full else None,
+                        "limit": limit,
+                        "before": before,
+                    }
+                ),
+            )
+        )
+
+    def mark_rooms_read(
+        self,
+        room_ids: Any,
+        scope: Optional[str] = None,
+        folder_id: Optional[str] = None,
+    ) -> Any:
+        return data_of(
+            self.transport.post(
+                "/chat/rooms/mark-read",
+                json_body=clean_params(
+                    {
+                        "roomIds": _ids(room_ids),
+                        "scope": scope,
+                        "folderId": folder_id,
+                    }
+                ),
+            )
+        )
 
     def create_room_check(self, **params: Any) -> Any:
         """Check a room name/id before creating it."""
@@ -197,6 +377,67 @@ class ChatMixin:
         """Record a sticker use; ``fields`` is the app's payload unchanged."""
 
         return data_of(self.transport.post("/chat/stickers/use", json_body=fields))
+
+    def save_sticker_url(self, url: str) -> Any:
+        """Save a sticker from a URL (``{url}``)."""
+
+        return data_of(
+            self.transport.post("/chat/stickers/save-url", json_body={"url": url})
+        )
+
+    def save_gif(self, gif_id: str) -> Any:
+        return data_of(
+            self.transport.post("/chat/gifs/saved", json_body={"gifId": str(gif_id)})
+        )
+
+    def unsave_gif(self, gif_id: str) -> Any:
+        return self.transport.delete(f"/chat/gifs/saved/{quote_segment(gif_id)}")
+
+    def send_gif(self, **fields: Any) -> Any:
+        """Send a GIF; the app forwards ``{roomId, gifId, …}`` unchanged."""
+
+        return data_of(self.transport.post("/chat/gifs/send", json_body=fields))
+
+    def report_gif(self, gif_id: str, reason: str, note: Optional[str] = None) -> Any:
+        return data_of(
+            self.transport.post(
+                "/chat/gifs/report",
+                json_body=clean_params(
+                    {"gifId": str(gif_id), "reason": reason, "note": note}
+                ),
+            )
+        )
+
+    # -- gifs --------------------------------------------------------------
+
+    def gif_status(self) -> Any:
+        return data_of(self.transport.get("/chat/gifs/status"))
+
+    def trending_gifs(self, pos: Optional[str] = None, limit: int = 24) -> Any:
+        return data_of(
+            self.transport.get(
+                "/chat/gifs/trending",
+                params=clean_params({"limit": limit, "pos": pos}),
+            )
+        )
+
+    def search_gifs(
+        self, query: str, pos: Optional[str] = None, limit: int = 24
+    ) -> Any:
+        return data_of(
+            self.transport.get(
+                "/chat/gifs/search",
+                params=clean_params({"q": query, "limit": limit, "pos": pos}),
+            )
+        )
+
+    def saved_gifs(self, offset: int = 0, limit: int = 100) -> Any:
+        return data_of(
+            self.transport.get(
+                "/chat/gifs/saved",
+                params=clean_params({"limit": limit, "offset": offset or None}),
+            )
+        )
 
     def vote_poll(self, message_id: str, options: Any) -> Any:
         """Vote on a poll message; ``options`` is a zero-based option index

@@ -72,6 +72,51 @@ class FilesMixin:
             self.transport.get(f"/files/{quote_segment(file_id)}/cover-frames")
         )
 
+    def cover_frame(self, file_id: str, slide_index: int, at_ms: int) -> Any:
+        """Pick a video cover (``{slideIndex, atMs}``)."""
+
+        return data_of(
+            self.transport.post(
+                f"/files/{quote_segment(file_id)}/cover-frame",
+                json_body={"slideIndex": slide_index, "atMs": at_ms},
+            )
+        )
+
+    def set_feed_pref(self, file_id: str, pref: str) -> Any:
+        return data_of(
+            self.transport.post(
+                f"/feed-prefs/files/{quote_segment(file_id)}",
+                json_body={"pref": pref},
+            )
+        )
+
+    def clear_feed_pref(self, file_id: str) -> Any:
+        return self.transport.delete(f"/feed-prefs/files/{quote_segment(file_id)}")
+
+    def mute_author(self, author_id: str, file_id: Optional[str] = None) -> Any:
+        return data_of(
+            self.transport.post(
+                f"/feed-prefs/authors/{quote_segment(author_id)}",
+                json_body=clean_params({"fileId": file_id}),
+            )
+        )
+
+    def unmute_author(self, author_id: str) -> Any:
+        return self.transport.delete(f"/feed-prefs/authors/{quote_segment(author_id)}")
+
+    def start_video_edit(self, key: str, edit: Any) -> Any:
+        return data_of(
+            self.transport.post(
+                "/files/video-edit", json_body={"key": key, "edit": edit}
+            )
+        )
+
+    def video_edit_status(self, job_id: str) -> Any:
+        return data_of(self.transport.get(f"/files/video-edit/{quote_segment(job_id)}"))
+
+    def cancel_video_edit(self, job_id: str) -> Any:
+        return self.transport.delete(f"/files/video-edit/{quote_segment(job_id)}")
+
     def file(self, file_id: str) -> Any:
         return data_of(self.transport.get(f"/files/{quote_segment(file_id)}"))
 

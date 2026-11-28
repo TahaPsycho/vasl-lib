@@ -86,6 +86,120 @@ class MusicMixin:
             )
         )
 
+    def followed_artists(self, cursor: Optional[str] = None) -> Any:
+        return data_of(
+            self.transport.get(
+                "/music/artists/following", params=clean_params({"cursor": cursor})
+            )
+        )
+
+    def my_artists(self, limit: int = 12) -> Any:
+        return data_of(
+            self.transport.get("/music/artists/mine", params={"limit": limit})
+        )
+
+    def liked_status(self, song_id: str) -> Any:
+        return data_of(
+            self.transport.get(f"/music/liked/{quote_segment(song_id)}/status")
+        )
+
+    def download_links(self, file_ids: Any) -> Any:
+        return data_of(
+            self.transport.post(
+                "/music/download-links", json_body={"fileIds": _ids(file_ids)}
+            )
+        )
+
+    def friends_listening(self, friend_ids: Any) -> Any:
+        return data_of(
+            self.transport.post(
+                "/music/friends-listening", json_body={"friendIds": _ids(friend_ids)}
+            )
+        )
+
+    def mutual_vaslers_listening(self) -> Any:
+        return data_of(self.transport.get("/music/mutual-vaslers-listening"))
+
+    def listen_along(self, song_id: str) -> Any:
+        return data_of(
+            self.transport.get(f"/music/listen-along/{quote_segment(song_id)}")
+        )
+
+    def submit_lyrics(self, song_id: str, **fields: Any) -> Any:
+        return data_of(
+            self.transport.post(
+                f"/music/lyrics/{quote_segment(song_id)}/submissions",
+                json_body=fields,
+            )
+        )
+
+    def my_lyrics_submissions(self, song_id: str) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/music/lyrics/{quote_segment(song_id)}/submissions/mine"
+            )
+        )
+
+    def withdraw_lyrics_submission(self, submission_id: str) -> Any:
+        return self.transport.delete(
+            f"/music/lyrics/submissions/{quote_segment(submission_id)}"
+        )
+
+    def yt_import(self, video_id: str) -> Any:
+        return data_of(
+            self.transport.post("/music/yt/import", json_body={"videoId": video_id})
+        )
+
+    def yt_import_status(self, job_id: str) -> Any:
+        return data_of(self.transport.get(f"/music/yt/import/{quote_segment(job_id)}"))
+
+    def music_store_import(self, **fields: Any) -> Any:
+        """Start a store import; the app's payload is forwarded unchanged."""
+
+        return data_of(
+            self.transport.post("/music-store/import", json_body=fields, timeout=120)
+        )
+
+    def music_store_job(self, job_id: str) -> Any:
+        return data_of(self.transport.get(f"/music-store/jobs/{quote_segment(job_id)}"))
+
+    def songs_by_artist(self, name: str, page: int = 1, limit: int = 30) -> Any:
+        return data_of(
+            self.transport.get(
+                "/music/songs-by-artist",
+                params={"name": name, "page": page, "limit": limit},
+            )
+        )
+
+    def music_play_counts(self, song_ids: Any) -> Any:
+        """Play counts for several songs; ids are sent comma-joined."""
+
+        return data_of(
+            self.transport.get(
+                "/music/play-counts", params={"ids": ",".join(_ids(song_ids))}
+            )
+        )
+
+    def yt_search(self, query: str, limit: int = 20) -> Any:
+        return data_of(
+            self.transport.get("/music/yt/search", params={"q": query, "limit": limit})
+        )
+
+    def music_store_status(self) -> Any:
+        return data_of(self.transport.get("/music-store/status"))
+
+    def music_store_search(self, query: str) -> Any:
+        return data_of(self.transport.get("/music-store/search", params={"q": query}))
+
+    def profile_music_browse(self, query: str = "", page: int = 1) -> Any:
+        """Songs selectable for the profile music card."""
+
+        return data_of(
+            self.transport.get(
+                "/user/profile/music/browse", params={"q": query, "page": page}
+            )
+        )
+
     def follow_artist(self, artist_id: str) -> Any:
         return self.transport.post(f"/music/artists/{quote_segment(artist_id)}/follow")
 
