@@ -30,11 +30,6 @@ class SocialMixin:
             )
         )
 
-    def set_profile_style(self, **fields: Any) -> Any:
-        return data_of(
-            self.transport.request_json("PUT", "/user/profile/style", json_body=fields)
-        )
-
     def set_profile_music(self, file_id: str) -> Any:
         return data_of(
             self.transport.request_json(
@@ -159,12 +154,12 @@ class SocialMixin:
             self.transport.post("/user/chat-folders", json_body={"name": name})
         )
 
-    def update_chat_folder(self, folder_id: str, **fields: Any) -> Any:
+    def update_chat_folder(self, folder_id: str, name: str) -> Any:
         return data_of(
             self.transport.request_json(
                 "PUT",
                 f"/user/chat-folders/{quote_segment(folder_id)}",
-                json_body=fields,
+                json_body={"name": name},
             )
         )
 
@@ -219,11 +214,6 @@ class SocialMixin:
 
     def message_exceptions(self) -> Any:
         return data_of(self.transport.get("/user/privacy/message-exceptions"))
-
-    def update_message_exceptions(self, **fields: Any) -> Any:
-        return data_of(
-            self.transport.patch("/user/privacy/message-exceptions", json_body=fields)
-        )
 
     def clear_message_exceptions(self, list_name: str) -> Any:
         return self.transport.delete(
@@ -292,9 +282,6 @@ class SocialMixin:
 
     def theme_by_code(self, code: str) -> Any:
         return data_of(self.transport.get(f"/themes/code/{quote_segment(code)}"))
-
-    def create_theme(self, **fields: Any) -> Any:
-        return data_of(self.transport.post("/themes", json_body=fields))
 
     def update_theme(self, theme_id: str, **fields: Any) -> Any:
         return data_of(

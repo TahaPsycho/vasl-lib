@@ -339,25 +339,8 @@ class ChatMixin:
     def notification_settings(self) -> Any:
         return data_of(self.transport.get("/chat/notifications/settings"))
 
-    def update_notification_settings(self, **fields: Any) -> Any:
-        return data_of(
-            self.transport.request_json(
-                "PUT", "/chat/notifications/settings", json_body=fields
-            )
-        )
-
     def general_online_users(self) -> Any:
         return data_of(self.transport.get("/chat/online-general-users"))
-
-    def subscribe_push(self, **fields: Any) -> Any:
-        """Register a Web Push subscription; the app's payload is forwarded."""
-
-        return data_of(
-            self.transport.post("/chat/notifications/subscribe", json_body=fields)
-        )
-
-    def unsubscribe_push(self) -> Any:
-        return self.transport.delete("/chat/notifications/subscribe")
 
     def mark_messages_seen(self, message_ids: Any, room_id: str) -> Any:
         return data_of(
@@ -473,11 +456,20 @@ class ChatMixin:
             )
         )
 
-    def presign_chat_thumbnail(self, **fields: Any) -> Any:
-        """Presign a chat media thumbnail (filename/mimeType/fileSize)."""
+    def presign_chat_thumbnail(
+        self, filename: str, mime_type: str, file_size: int
+    ) -> Any:
+        """Presign a chat media thumbnail (``filename/mimeType/fileSize``)."""
 
         return data_of(
-            self.transport.post("/chat/media/presign-thumbnail", json_body=fields)
+            self.transport.post(
+                "/chat/media/presign-thumbnail",
+                json_body={
+                    "filename": filename,
+                    "mimeType": mime_type,
+                    "fileSize": int(file_size),
+                },
+            )
         )
 
     def room_mentions(
@@ -624,10 +616,30 @@ class ChatMixin:
         )
         return data_of(response.json())
 
-    def send_gif(self, **fields: Any) -> Any:
-        """Send a GIF; the app forwards ``{roomId, gifId, …}`` unchanged."""
+    def send_gif(
+        self,
+        room_id: str,
+        gif_id: str,
+        *,
+        reply_to: Optional[Any] = None,
+        temp_id: Optional[str] = None,
+        caption: Optional[str] = None,
+        client_message_id: Optional[str] = None,
+    ) -> Any:
+        """Send a GIF with the app's optional reply/caption fields."""
 
-        return data_of(self.transport.post("/chat/gifs/send", json_body=fields))
+        body: Dict[str, Any] = {
+            "roomId": str(room_id),
+            "gifId": str(gif_id),
+            "clientMessageId": str(client_message_id or temp_id or uuid4()),
+        }
+        if reply_to:
+            body["replyTo"] = reply_to
+        if temp_id:
+            body["tempId"] = str(temp_id)
+        if caption:
+            body["caption"] = caption
+        return data_of(self.transport.post("/chat/gifs/send", json_body=body))
 
     def report_gif(self, gif_id: str, reason: str, note: Optional[str] = None) -> Any:
         return data_of(

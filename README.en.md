@@ -471,15 +471,15 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 | Chat discovery | `discover_rooms`, `recommended_rooms`, `global_top`, `chat_profile`, `open_private_chat`, `saved_messages_room`, `create_room_check`, `search_chat_users`, `room_preview`, `common_rooms` | `/chat…` |
 | Reading and mentions | `mark_messages_seen`, `newer_messages`, `messages_around`, `search_room_messages`, `message_date_anchor`, `room_mentions`, `check_mentions`, `unread_rooms`, `rooms_with_unread`, `mark_rooms_read`, `room_hidden_from`, `check_room_custom_id` | `/chat/messages…`, `/chat/rooms…` |
 | Stickers and GIFs | `send_sticker`, `stickers`, `frequent_stickers`, `popular_stickers`, `search_stickers`, `use_sticker`, `save_sticker_url`, `gif_status`, `trending_gifs`, `search_gifs`, `saved_gifs`, `save_gif`, `unsave_gif`, `send_gif`, `report_gif` | `/chat/stickers…`, `/chat/gifs…` |
-| Chat notifications | `notification_settings`, `update_notification_settings`, `subscribe_push`, `unsubscribe_push`, `general_online_users` | `/chat/notifications…` |
+| Chat notifications | `notification_settings`, `general_online_users` | `/chat/notifications…` |
 | Private chat/attachments | `set_chat_display_name`, `delete_private_chat`, `remove_attachment`, `presign_chat_thumbnail`, `chat_image_copy` | `/chat…` |
 | New file routes | `refresh_feed`, `presign_thumbnail`, `cover_frames`, `cover_frame`, `feed_prefs`, `set_feed_pref`, `clear_file_feed_pref`, `delete_feed_pref_entry`, `clear_feed_prefs`, `mute_author`, `unmute_author`, `start_video_edit`, `video_edit_status`, `cancel_video_edit` | `/files…`, `/feed-prefs…` |
 | Photos/avatars | `upload_room_avatar`, `upload_room_banner`, `upload_profile_avatar`, `upload_profile_background`, `delete_room_photo`, `set_main_room_photo`, `remove_room_avatar`, `remove_room_banner`, `set_room_hidden_from`, `delete_profile_photo`, `set_main_profile_photo`, `remove_profile_avatar`, `remove_profile_background` | `/chat/rooms…`, `/user/profile…` |
 | Artists | `search_artists`, `artist_songs`, `artist_songs_by_name`, `follow_artist`, `unfollow_artist`, `followed_artists`, `my_artists`, `liked_status`, `similar_songs`, `discover_shelves` | `/music…` |
-| Listening/lyrics/store | `download_links`, `friends_listening`, `mutual_vaslers_listening`, `listen_along`, `submit_lyrics`, `my_lyrics_submissions`, `withdraw_lyrics_submission`, `yt_search`, `yt_import`, `yt_import_status`, `music_store_status`, `music_store_search`, `music_store_import`, `music_store_job`, `music_play_counts`, `profile_music_browse` | `/music…`, `/music-store…` |
-| User profile | `set_display_name`, `set_profile_emoji`, `set_profile_style`, `set_profile_music`, `remove_profile_music`, `update_activity`, `report_context`, `report_user` | `/user…` |
-| User social | `chat_folders`, `create_chat_folder`, `update_chat_folder`, `reorder_chat_folders`, `delete_chat_folder`, `set_chat_pins`, `reorder_chat_tabs`, `vaslers`, `vasling`, `user_vasls`, `toggle_vasler`, `remove_vasler`, `message_exceptions`, `update_message_exceptions`, `clear_message_exceptions`, `referral`, `regenerate_referral`, `report_room` | `/user…` |
-| Themes | `themes_mine`, `create_theme`, `set_active_theme` | `/themes…` |
+| Listening/lyrics/store | `download_links`, `friends_listening`, `mutual_vaslers_listening`, `listen_along`, `my_lyrics_submissions`, `withdraw_lyrics_submission`, `yt_search`, `yt_import`, `yt_import_status`, `music_store_status`, `music_store_search`, `music_store_job`, `music_play_counts`, `profile_music_browse` | `/music…`, `/music-store…` |
+| User profile | `set_display_name`, `set_profile_emoji`, `set_profile_music`, `remove_profile_music`, `update_activity`, `report_context`, `report_user` | `/user…` |
+| User social | `chat_folders`, `create_chat_folder`, `update_chat_folder`, `reorder_chat_folders`, `delete_chat_folder`, `set_chat_pins`, `reorder_chat_tabs`, `vaslers`, `vasling`, `user_vasls`, `toggle_vasler`, `remove_vasler`, `message_exceptions`, `clear_message_exceptions`, `referral`, `regenerate_referral`, `report_room` | `/user…` |
+| Themes | `themes_mine`, `set_active_theme` | `/themes…` |
 
 </details>
 
