@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, List
+from typing import Any, List, Optional
 
 from ..signing import quote_segment
 from ..utils import clean_params, data_of, extract_items
@@ -17,6 +17,33 @@ class SocialMixin:
         """``PUT /user/profile`` — update the editable profile fields."""
 
         return self.transport.request_json("PUT", "/user/profile", json_body=fields)
+
+    def update_activity(self) -> Any:
+        """Ping presence (``PUT /user/activity``, no body)."""
+
+        return data_of(self.transport.request_json("PUT", "/user/activity"))
+
+    def set_profile_emoji(self, emoji: str) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PUT", "/user/profile/emoji", json_body={"profileEmoji": emoji}
+            )
+        )
+
+    def set_profile_style(self, **fields: Any) -> Any:
+        return data_of(
+            self.transport.request_json("PUT", "/user/profile/style", json_body=fields)
+        )
+
+    def set_profile_music(self, file_id: str) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PUT", "/user/profile/music", json_body={"fileId": str(file_id)}
+            )
+        )
+
+    def remove_profile_music(self) -> Any:
+        return self.transport.delete("/user/profile/music")
 
     def user_profile(self, identifier: str) -> Any:
         """Public profile by user id or display name."""
@@ -70,13 +97,119 @@ class SocialMixin:
             )
         )
 
+    def create_chat_folder(self, name: str) -> Any:
+        return data_of(
+            self.transport.post("/user/chat-folders", json_body={"name": name})
+        )
+
+    def update_chat_folder(self, folder_id: str, **fields: Any) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PUT",
+                f"/user/chat-folders/{quote_segment(folder_id)}",
+                json_body=fields,
+            )
+        )
+
+    def reorder_chat_folders(self, folder_ids: Any) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PUT",
+                "/user/chat-folders/reorder",
+                json_body={"orderedFolderIds": _ids(folder_ids)},
+            )
+        )
+
+    def delete_chat_folder(self, folder_id: str) -> Any:
+        return self.transport.delete(f"/user/chat-folders/{quote_segment(folder_id)}")
+
+    def vaslers(self, user_id: str, page: int = 1) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/user/{quote_segment(user_id)}/vaslers", params={"page": page}
+            )
+        )
+
+    def vasling(self, user_id: str, page: int = 1) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/user/{quote_segment(user_id)}/vasling", params={"page": page}
+            )
+        )
+
+    def user_vasls(
+        self, user_id: str, page: int = 1, kind: Optional[str] = None
+    ) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/user/{quote_segment(user_id)}/vasls",
+                params=clean_params({"page": page, "type": kind}),
+            )
+        )
+
+    def toggle_vasler(self, user_id: str, follow: bool) -> Any:
+        """Follow/unfollow a user (``POST /user/:id/vasler``)."""
+
+        return data_of(
+            self.transport.post(
+                f"/user/{quote_segment(user_id)}/vasler",
+                json_body={"follow": bool(follow)},
+            )
+        )
+
+    def remove_vasler(self, user_id: str) -> Any:
+        return self.transport.delete(f"/user/vaslers/{quote_segment(user_id)}")
+
+    def message_exceptions(self) -> Any:
+        return data_of(self.transport.get("/user/privacy/message-exceptions"))
+
+    def update_message_exceptions(self, **fields: Any) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PATCH", "/user/privacy/message-exceptions", json_body=fields
+            )
+        )
+
+    def clear_message_exceptions(self, list_name: str) -> Any:
+        return self.transport.delete(
+            "/user/privacy/message-exceptions", params={"list": list_name}
+        )
+
     def referral(self) -> Any:
         return data_of(self.transport.get("/user/referral"))
+
+    def regenerate_referral(self) -> Any:
+        return data_of(self.transport.post("/user/referral/regenerate"))
+
+    def report_room(self, room_id: str, reason: str) -> Any:
+        return data_of(
+            self.transport.post(
+                f"/user/report-room/{quote_segment(room_id)}",
+                json_body={"reason": reason},
+            )
+        )
+
+    def report_context(self, user_id: str) -> Any:
+        """Context the report dialog shows for a user."""
+
+        return data_of(
+            self.transport.get(f"/user/{quote_segment(user_id)}/report-context")
+        )
 
     def themes_mine(self) -> Any:
         """Themes created by this account (``GET /themes/mine``)."""
 
         return data_of(self.transport.get("/themes/mine"))
+
+    def create_theme(self, **fields: Any) -> Any:
+        return data_of(self.transport.post("/themes", json_body=fields))
+
+    def set_active_theme(self, theme_id: str) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PUT", "/themes/active", json_body={"id": str(theme_id)}
+            )
+        )
 
     def leaderboard(self, **params: Any) -> Any:
         """``GET /user/leaderboard/score``."""
