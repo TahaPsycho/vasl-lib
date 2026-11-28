@@ -476,7 +476,7 @@ print(result.file_id, result.public_url, result.size)
 | کامنت/استوری | `file_comments`، `comment_file`، `pin_comment`، `stories`، `user_stories`، `vote_story_poll`، `comment_story` | `/files…` |
 | کالاب/تشخیص | `invite_collab`، `accept_collab`، `song_detect`، `song_detect_status` | `/files…` |
 | چت | `public_rooms`، `my_rooms`، `join_room`، `room_messages`، `create_room`، `leave_room` | `/chat/rooms…` |
-| پیام | `edit_message`، `delete_message`، `forward_messages`، `delete_message_for_me`، `react`، `seen_by` | `/chat/messages…` |
+| پیام | `send_message`، `edit_message`، `delete_message`، `forward_messages`، `delete_message_for_me`، `react`، `seen_by` | `/chat/messages…` |
 | نظرسنجی | `vote_poll`، `poll_states`، `poll_voters`، `close_poll` | `/chat/polls…` |
 | بازی | `invite_game`، `accept_game`، `game_move`، `game`، `resign_game` | `/chat/games…` |
 | زمان‌بندی | `schedule_message`، `scheduled_in_room`، `send_scheduled_now`، `scheduled_files` | `/chat/scheduled…` |
@@ -485,6 +485,17 @@ print(result.file_id, result.public_url, result.size)
 | تماس | `ice_servers`، `room_call` | `/calls…` |
 | vpoints | `vpoints_balance`، `transfer_vpoints`، `topup_vpoints`، `vpoints_transactions` | `/vpoints…` |
 | پیکربندی | `app_config`، `upload_limits`، `notifications`، `notification_tab_counts` | `/app/config`، … |
+| کشف چت | `discover_rooms`، `recommended_rooms`، `global_top`، `chat_profile`، `open_private_chat`، `saved_messages_room`، `create_room_check` | `/chat…` |
+| خواندن و منشن | `mark_messages_seen`، `newer_messages`، `messages_around`، `search_room_messages`، `message_date_anchor`، `room_mentions`، `check_mentions`، `unread_rooms`، `rooms_with_unread`، `mark_rooms_read`، `room_hidden_from`، `check_room_custom_id` | `/chat/messages…`، `/chat/rooms…` |
+| استیکر و GIF | `send_sticker`، `stickers`، `frequent_stickers`، `popular_stickers`، `search_stickers`، `use_sticker`، `save_sticker_url`، `gif_status`، `trending_gifs`، `search_gifs`، `saved_gifs`، `save_gif`، `unsave_gif`، `send_gif`، `report_gif` | `/chat/stickers…`، `/chat/gifs…` |
+| نوتیفیکیشن چت | `notification_settings`، `update_notification_settings`، `subscribe_push`، `unsubscribe_push`، `general_online_users` | `/chat/notifications…` |
+| چت خصوصی/پیوست | `set_chat_display_name`، `delete_private_chat`، `remove_attachment`، `presign_chat_thumbnail` | `/chat…` |
+| فایل تازه | `refresh_feed`، `presign_thumbnail`، `cover_frames`، `cover_frame`، `set_feed_pref`، `clear_feed_pref`، `mute_author`، `unmute_author`، `start_video_edit`، `video_edit_status`، `cancel_video_edit` | `/files…`، `/feed-prefs…` |
+| آرتیست | `search_artists`، `artist_songs`، `artist_songs_by_name`، `follow_artist`، `unfollow_artist`، `followed_artists`، `my_artists`، `liked_status`، `similar_songs`، `discover_shelves` | `/music…` |
+| شنیدن/لیریک/فروشگاه | `download_links`، `friends_listening`، `mutual_vaslers_listening`، `listen_along`، `submit_lyrics`، `my_lyrics_submissions`، `withdraw_lyrics_submission`، `yt_search`، `yt_import`، `yt_import_status`، `music_store_status`، `music_store_search`، `music_store_import`، `music_store_job`، `music_play_counts`، `profile_music_browse` | `/music…`، `/music-store…` |
+| پروفایل کاربر | `set_display_name`، `set_profile_emoji`، `set_profile_style`، `set_profile_music`، `remove_profile_music`، `update_activity`، `report_context` | `/user…` |
+| سوشال کاربر | `chat_folders`، `create_chat_folder`، `update_chat_folder`، `reorder_chat_folders`، `delete_chat_folder`، `set_chat_pins`، `reorder_chat_tabs`، `vaslers`، `vasling`، `user_vasls`، `toggle_vasler`، `remove_vasler`، `message_exceptions`، `update_message_exceptions`، `clear_message_exceptions`، `referral`، `regenerate_referral`، `report_room` | `/user…` |
+| تم | `themes_mine`، `create_theme`، `set_active_theme` | `/themes…` |
 
 </details>
 

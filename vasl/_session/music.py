@@ -163,7 +163,9 @@ class MusicMixin:
     def music_store_job(self, job_id: str) -> Any:
         return data_of(self.transport.get(f"/music-store/jobs/{quote_segment(job_id)}"))
 
-    def songs_by_artist(self, name: str, page: int = 1, limit: int = 30) -> Any:
+    def artist_songs_by_name(self, name: str, page: int = 1, limit: int = 30) -> Any:
+        """Songs by artist *name*; see :meth:`artist_songs` for the id route."""
+
         return data_of(
             self.transport.get(
                 "/music/songs-by-artist",

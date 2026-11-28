@@ -8,6 +8,7 @@ import json
 from datetime import datetime, timezone
 from uuid import UUID
 
+import pytest
 from conftest import FakeResponse, FakeSession
 
 from vasl.session import SessionClient
@@ -429,11 +430,13 @@ CASES = [
         ["limit=10"],
     ),
     (
-        lambda c: c.search_room_messages("r1", "hi", before="m9"),
+        lambda c: c.search_room_messages(
+            "r1", "hi", sender="u2", mentions_me=True, before="m9"
+        ),
         "GET",
         "/chat/messages/r1/search",
         None,
-        ["q=hi", "before=m9"],
+        ["q=hi", "from=u2", "mentions=me", "before=m9"],
     ),
     (
         lambda c: c.message_date_anchor("r1", "2026-12-01"),
@@ -515,7 +518,7 @@ CASES = [
     ),
     (lambda c: c.liked_status("s1"), "GET", "/music/liked/s1/status"),
     (
-        lambda c: c.songs_by_artist("adele", 2, 5),
+        lambda c: c.artist_songs_by_name("adele", 2, 5),
         "GET",
         "/music/songs-by-artist",
         None,
@@ -826,6 +829,20 @@ def test_schedule_message_serialises_datetime_and_generates_client_id():
     assert str(UUID(body["clientId"])) == body["clientId"]
     assert body["roomId"] == "r1"
     assert body["content"] == "hi"
+
+
+def test_schedule_message_rejects_reserved_extra_fields():
+    with pytest.raises(TypeError, match="roomId"):
+        _call(
+            lambda c: c.schedule_message(
+                "r1", send_at="2026-12-01T10:00:00Z", roomId="r2"
+            )
+        )
+
+    call = _call(
+        lambda c: c.schedule_message("r1", send_at="2026-12-01T10:00:00Z", newField=1)
+    )
+    assert json.loads(call["data"])["newField"] == 1
 
 
 def test_song_detect_posts_the_clip_as_multipart():
