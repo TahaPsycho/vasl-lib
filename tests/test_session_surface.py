@@ -1237,3 +1237,14 @@ def test_multipart_upload_sends_one_file(call, method, path, files, timeout):
 )
 def test_replace_file_media_puts_the_app_body(call, body):
     _assert(_call(call), "PUT", "/files/f1/media", body)
+
+
+@pytest.mark.parametrize("reason", ["replace", "crop"])
+def test_replace_file_media_requires_a_key_before_request(reason):
+    session = FakeSession()
+    client = SessionClient("t", session=session)
+
+    with pytest.raises(ValueError, match="requires key"):
+        client.replace_file_media("f1", reason=reason, mimeType="image/png")
+
+    assert session.calls == []

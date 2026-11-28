@@ -159,10 +159,13 @@ class FilesMixin:
         * ``reason="replace"``/``"crop"`` and the new storage ``key``;
         * ``reason="cover"`` and the ``thumbnailKey`` (optional ``coverAtMs``).
 
-        The payload is forwarded unchanged; the server rejects a replace/crop
-        without a valid ``key`` ("invalid file key").
+        The payload is forwarded unchanged. Replace/crop require a non-empty
+        ``key`` and fail before the request when it is missing.
         """
 
+        reason = fields.get("reason")
+        if reason in {"replace", "crop"} and not fields.get("key"):
+            raise ValueError(f"replace_file_media requires key when reason={reason!r}")
         return data_of(
             self.transport.request_json(
                 "PUT", f"/files/{quote_segment(file_id)}/media", json_body=fields
