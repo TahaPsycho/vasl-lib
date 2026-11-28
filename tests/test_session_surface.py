@@ -770,7 +770,7 @@ CASES = [
         "/feed-prefs/files/f1",
         {"pref": "more"},
     ),
-    (lambda c: c.clear_feed_pref("f1"), "DELETE", "/feed-prefs/files/f1"),
+    (lambda c: c.clear_file_feed_pref("f1"), "DELETE", "/feed-prefs/files/f1"),
     (
         lambda c: c.mute_author("u1", "f1"),
         "POST",
@@ -786,6 +786,97 @@ CASES = [
     ),
     (lambda c: c.video_edit_status("j1"), "GET", "/files/video-edit/j1"),
     (lambda c: c.cancel_video_edit("j1"), "DELETE", "/files/video-edit/j1"),
+    (
+        lambda c: c.check_chat_name("Neda"),
+        "GET",
+        "/chat/profile/check-name/Neda",
+    ),
+    (
+        lambda c: c.private_chat_summary("u1"),
+        "GET",
+        "/chat/private-with/u1/shared-summary",
+    ),
+    (
+        lambda c: c.check_display_name("Neda"),
+        "GET",
+        "/user/profile/check-name/Neda",
+    ),
+    (lambda c: c.theme_by_code("abc"), "GET", "/themes/code/abc"),
+    (
+        lambda c: c.update_theme("t1", name="x"),
+        "PATCH",
+        "/themes/t1",
+        {"name": "x"},
+    ),
+    (lambda c: c.delete_theme("t1"), "DELETE", "/themes/t1"),
+    (lambda c: c.share_theme("t1"), "POST", "/themes/t1/share"),
+    (lambda c: c.unshare_theme("t1"), "DELETE", "/themes/t1/share"),
+    (lambda c: c.artist("a1"), "GET", "/music/artists/a1"),
+    (
+        lambda c: c.artist_album("a1", "LP"),
+        "GET",
+        "/music/artists/a1/albums/LP",
+    ),
+    (
+        lambda c: c.music_rec_shelves(limit=5),
+        "GET",
+        "/music-rec/shelves",
+        None,
+        ["limit=5"],
+    ),
+    (
+        lambda c: c.delete_room_photo("r1", "p1"),
+        "DELETE",
+        "/chat/rooms/r1/photos/p1",
+    ),
+    (
+        lambda c: c.set_main_room_photo("r1", "p1"),
+        "POST",
+        "/chat/rooms/r1/photos/p1/main",
+    ),
+    (lambda c: c.remove_room_avatar("r1"), "DELETE", "/chat/rooms/r1/avatar"),
+    (lambda c: c.remove_room_banner("r1"), "DELETE", "/chat/rooms/r1/banner"),
+    (
+        lambda c: c.set_room_hidden_from("r1", "u1", hidden=True),
+        "PUT",
+        "/chat/rooms/r1/hidden-from/u1",
+        {"hidden": True},
+    ),
+    (
+        lambda c: c.delete_profile_photo("p1"),
+        "DELETE",
+        "/user/profile/photos/p1",
+    ),
+    (
+        lambda c: c.set_main_profile_photo("p1"),
+        "POST",
+        "/user/profile/photos/p1/main",
+    ),
+    (
+        lambda c: c.remove_profile_avatar(),
+        "DELETE",
+        "/user/profile/avatar",
+    ),
+    (
+        lambda c: c.remove_profile_background(),
+        "DELETE",
+        "/user/profile/background",
+    ),
+    (
+        lambda c: c.feed_prefs("like", "p1", 10),
+        "GET",
+        "/feed-prefs",
+        None,
+        ["type=like", "limit=10", "before=p1"],
+    ),
+    (lambda c: c.delete_feed_pref_entry("x1"), "DELETE", "/feed-prefs/x1"),
+    (
+        lambda c: c.clear_feed_prefs(["like", "like", "author"]),
+        "DELETE",
+        "/feed-prefs",
+        None,
+        ["types=like"],
+    ),
 ]
 
 
@@ -845,6 +936,68 @@ def test_schedule_message_rejects_reserved_extra_fields():
     assert json.loads(call["data"])["newField"] == 1
 
 
+def test_send_file_posts_one_file_with_its_form_fields():
+    call = _call(
+        lambda c: c.send_file(
+            b"IMG",
+            room_id="r1",
+            filename="a.jpg",
+            description="hi",
+            reply_to={"id": "m1"},
+            width=2,
+            spoiler=True,
+        )
+    )
+
+    assert call["method"] == "POST"
+    assert call["url"].endswith("/chat/send-file")
+    assert call["files"]["file"] == ("a.jpg", b"IMG", "image/jpeg")
+    assert call["data"] == {
+        "roomId": "r1",
+        "description": "hi",
+        "replyTo": '{"id":"m1"}',
+        "width": "2",
+        "spoiler": "true",
+    }
+    assert call["timeout"] == 120
+
+
+def test_send_file_rejects_undocumented_form_fields():
+    client = SessionClient("t", session=FakeSession())
+
+    with pytest.raises(TypeError):
+        client.send_file(b"IMG", room_id="r1", unsupported="x")
+
+
+def test_send_voice_posts_duration_and_client_message_id():
+    call = _call(lambda c: c.send_voice(b"WAV", room_id="r1", duration=1200))
+
+    assert call["url"].endswith("/chat/send-voice")
+    assert call["files"]["file"] == ("voice-message.webm", b"WAV", "audio/webm")
+    assert call["data"]["roomId"] == "r1"
+    assert call["data"]["description"] == "Voice message"
+    assert call["data"]["duration"] == "1200"
+    assert str(UUID(call["data"]["clientMessageId"])) == call["data"]["clientMessageId"]
+
+
+def test_send_voice_keeps_a_path_filename_and_mime(tmp_path):
+    path = tmp_path / "note.wav"
+    path.write_bytes(b"WAV")
+
+    call = _call(lambda c: c.send_voice(path, room_id="r1"))
+
+    assert call["files"]["file"] == ("note.wav", b"WAV", "audio/wav")
+
+
+def test_send_video_note_posts_its_duration():
+    call = _call(lambda c: c.send_video_note(b"VID", room_id="r1", duration=900))
+
+    assert call["url"].endswith("/chat/send-video-note")
+    assert call["files"]["file"] == ("video-note.webm", b"VID", "video/webm")
+    assert call["data"]["duration"] == "900"
+    assert "replyTo" not in call["data"]
+
+
 def test_song_detect_posts_the_clip_as_multipart():
     call = _call(lambda c: c.song_detect(b"RIFF", filename="clip.wav"))
 
@@ -858,3 +1011,51 @@ def test_song_detect_posts_the_clip_as_multipart():
 def test_notifications_helper_reuses_the_list_envelope():
     call = _call(lambda c: c.mentions_and_comments(limit=2))
     _assert(call, "GET", "/notifications/mentions_comments", None, ["limit=2"])
+
+
+def test_file_source_returns_the_blob_body():
+    response = FakeResponse(200, content=b"RIFFdata")
+    session = FakeSession([response])
+    client = SessionClient("t", session=session)
+
+    assert client.file_source("f1", slide=2) == b"RIFFdata"
+    call = session.last_call
+    assert call["method"] == "GET"
+    assert call["url"].endswith("/files/f1/source?slide=2")
+    assert call["stream"] is True
+    assert response.closed is True
+
+
+def test_upload_room_avatar_puts_the_avatar_field():
+    call = _call(lambda c: c.upload_room_avatar("r1", b"IMG", filename="room.png"))
+
+    assert call["method"] == "PUT"
+    assert call["url"].endswith("/chat/rooms/r1/avatar")
+    assert call["files"] == {"avatar": ("room.png", b"IMG", "image/png")}
+    assert call["data"] is None
+    assert call["timeout"] == 90
+
+
+def test_upload_room_banner_puts_the_banner_field():
+    call = _call(lambda c: c.upload_room_banner("r1", b"IMG", filename="banner.jpg"))
+
+    assert call["method"] == "PUT"
+    assert call["url"].endswith("/chat/rooms/r1/banner")
+    assert call["files"] == {"banner": ("banner.jpg", b"IMG", "image/jpeg")}
+
+
+def test_upload_profile_avatar_is_a_separate_multipart_put():
+    call = _call(lambda c: c.upload_profile_avatar(b"IMG", filename="me.png"))
+
+    assert call["method"] == "PUT"
+    assert call["url"].endswith("/user/profile/avatar")
+    assert call["files"] == {"avatar": ("me.png", b"IMG", "image/png")}
+    assert call["data"] is None
+
+
+def test_upload_profile_background_uses_the_background_field():
+    call = _call(lambda c: c.upload_profile_background(b"IMG", filename="bg.webp"))
+
+    assert call["method"] == "PUT"
+    assert call["url"].endswith("/user/profile/background")
+    assert call["files"] == {"background": ("bg.webp", b"IMG", "image/webp")}

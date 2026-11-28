@@ -6,7 +6,7 @@ from typing import Any, List, Optional
 
 from ..signing import quote_segment
 from ..utils import clean_params, data_of, extract_items
-from .common import _ids
+from .common import _ids, _put_upload
 
 
 class SocialMixin:
@@ -54,6 +54,56 @@ class SocialMixin:
         payload = self.transport.get(f"/user/profile/{quote_segment(user_id)}/photos")
         return extract_items(payload, "photos")
 
+    def delete_profile_photo(self, photo_id: str) -> Any:
+        return self.transport.delete(f"/user/profile/photos/{quote_segment(photo_id)}")
+
+    def set_main_profile_photo(self, photo_id: str) -> Any:
+        return self.transport.post(
+            f"/user/profile/photos/{quote_segment(photo_id)}/main"
+        )
+
+    def upload_profile_avatar(
+        self,
+        payload: Any,
+        *,
+        filename: Optional[str] = None,
+        mime_type: Optional[str] = None,
+    ) -> Any:
+        """``PUT /user/profile/avatar`` — multipart field ``avatar``."""
+
+        return _put_upload(
+            self.transport,
+            "/user/profile/avatar",
+            "avatar",
+            payload,
+            filename=filename,
+            mime_type=mime_type,
+        )
+
+    def upload_profile_background(
+        self,
+        payload: Any,
+        *,
+        filename: Optional[str] = None,
+        mime_type: Optional[str] = None,
+    ) -> Any:
+        """``PUT /user/profile/background`` — multipart field ``background``."""
+
+        return _put_upload(
+            self.transport,
+            "/user/profile/background",
+            "background",
+            payload,
+            filename=filename,
+            mime_type=mime_type,
+        )
+
+    def remove_profile_avatar(self) -> Any:
+        return self.transport.delete("/user/profile/avatar")
+
+    def remove_profile_background(self) -> Any:
+        return self.transport.delete("/user/profile/background")
+
     def pinned_vasls(self, user_id: str) -> List[Any]:
         payload = self.transport.get(f"/user/{quote_segment(user_id)}/pinned-vasls")
         return extract_items(payload, "files", "vasls")
@@ -72,6 +122,13 @@ class SocialMixin:
             self.transport.request_json(
                 "PUT", "/user/profile/display-name", json_body={"displayName": name}
             )
+        )
+
+    def check_display_name(self, name: str) -> Any:
+        """Availability check for an account display name."""
+
+        return data_of(
+            self.transport.get(f"/user/profile/check-name/{quote_segment(name)}")
         )
 
     def chat_folders(self) -> Any:
@@ -201,8 +258,27 @@ class SocialMixin:
 
         return data_of(self.transport.get("/themes/mine"))
 
+    def theme_by_code(self, code: str) -> Any:
+        return data_of(self.transport.get(f"/themes/code/{quote_segment(code)}"))
+
     def create_theme(self, **fields: Any) -> Any:
         return data_of(self.transport.post("/themes", json_body=fields))
+
+    def update_theme(self, theme_id: str, **fields: Any) -> Any:
+        return data_of(
+            self.transport.request_json(
+                "PATCH", f"/themes/{quote_segment(theme_id)}", json_body=fields
+            )
+        )
+
+    def delete_theme(self, theme_id: str) -> Any:
+        return self.transport.delete(f"/themes/{quote_segment(theme_id)}")
+
+    def share_theme(self, theme_id: str) -> Any:
+        return self.transport.post(f"/themes/{quote_segment(theme_id)}/share")
+
+    def unshare_theme(self, theme_id: str) -> Any:
+        return self.transport.delete(f"/themes/{quote_segment(theme_id)}/share")
 
     def set_active_theme(self, theme_id: str) -> Any:
         return data_of(

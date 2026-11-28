@@ -477,6 +477,7 @@ print(result.file_id, result.public_url, result.size)
 | کالاب/تشخیص | `invite_collab`، `accept_collab`، `song_detect`، `song_detect_status` | `/files…` |
 | چت | `public_rooms`، `my_rooms`، `join_room`، `room_messages`، `create_room`، `leave_room` | `/chat/rooms…` |
 | پیام | `send_message`، `edit_message`، `delete_message`، `forward_messages`، `delete_message_for_me`، `react`، `seen_by` | `/chat/messages…` |
+| رسانه | `send_file`، `send_voice`، `send_video_note` | `/chat/send-file`، `/chat/send-voice`، `/chat/send-video-note` |
 | نظرسنجی | `vote_poll`، `poll_states`، `poll_voters`، `close_poll` | `/chat/polls…` |
 | بازی | `invite_game`، `accept_game`، `game_move`، `game`، `resign_game` | `/chat/games…` |
 | زمان‌بندی | `schedule_message`، `scheduled_in_room`، `send_scheduled_now`، `scheduled_files` | `/chat/scheduled…` |
@@ -490,7 +491,8 @@ print(result.file_id, result.public_url, result.size)
 | استیکر و GIF | `send_sticker`، `stickers`، `frequent_stickers`، `popular_stickers`، `search_stickers`، `use_sticker`، `save_sticker_url`، `gif_status`، `trending_gifs`، `search_gifs`، `saved_gifs`، `save_gif`، `unsave_gif`، `send_gif`، `report_gif` | `/chat/stickers…`، `/chat/gifs…` |
 | نوتیفیکیشن چت | `notification_settings`، `update_notification_settings`، `subscribe_push`، `unsubscribe_push`، `general_online_users` | `/chat/notifications…` |
 | چت خصوصی/پیوست | `set_chat_display_name`، `delete_private_chat`، `remove_attachment`، `presign_chat_thumbnail` | `/chat…` |
-| فایل تازه | `refresh_feed`، `presign_thumbnail`، `cover_frames`، `cover_frame`، `set_feed_pref`، `clear_feed_pref`، `mute_author`، `unmute_author`، `start_video_edit`، `video_edit_status`، `cancel_video_edit` | `/files…`، `/feed-prefs…` |
+| فایل تازه | `refresh_feed`، `presign_thumbnail`، `cover_frames`، `cover_frame`، `feed_prefs`، `set_feed_pref`، `clear_file_feed_pref`، `delete_feed_pref_entry`، `clear_feed_prefs`، `mute_author`، `unmute_author`، `start_video_edit`، `video_edit_status`، `cancel_video_edit` | `/files…`، `/feed-prefs…` |
+| عکس/آواتار | `upload_room_avatar`، `upload_room_banner`، `upload_profile_avatar`، `upload_profile_background`، `delete_room_photo`، `set_main_room_photo`، `remove_room_avatar`، `remove_room_banner`، `set_room_hidden_from`، `delete_profile_photo`، `set_main_profile_photo`، `remove_profile_avatar`، `remove_profile_background` | `/chat/rooms…`، `/user/profile…` |
 | آرتیست | `search_artists`، `artist_songs`، `artist_songs_by_name`، `follow_artist`، `unfollow_artist`، `followed_artists`، `my_artists`، `liked_status`، `similar_songs`، `discover_shelves` | `/music…` |
 | شنیدن/لیریک/فروشگاه | `download_links`، `friends_listening`، `mutual_vaslers_listening`، `listen_along`، `submit_lyrics`، `my_lyrics_submissions`، `withdraw_lyrics_submission`، `yt_search`، `yt_import`، `yt_import_status`، `music_store_status`، `music_store_search`، `music_store_import`، `music_store_job`، `music_play_counts`، `profile_music_browse` | `/music…`، `/music-store…` |
 | پروفایل کاربر | `set_display_name`، `set_profile_emoji`، `set_profile_style`، `set_profile_music`، `remove_profile_music`، `update_activity`، `report_context` | `/user…` |

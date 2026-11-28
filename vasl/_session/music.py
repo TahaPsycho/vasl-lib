@@ -86,6 +86,22 @@ class MusicMixin:
             )
         )
 
+    def artist(self, artist_id: str) -> Any:
+        return data_of(self.transport.get(f"/music/artists/{quote_segment(artist_id)}"))
+
+    def artist_album(self, artist_id: str, album: str) -> Any:
+        return data_of(
+            self.transport.get(
+                f"/music/artists/{quote_segment(artist_id)}/albums/"
+                f"{quote_segment(album)}"
+            )
+        )
+
+    def music_rec_shelves(self, **params: Any) -> Any:
+        return data_of(
+            self.transport.get("/music-rec/shelves", params=clean_params(params))
+        )
+
     def followed_artists(self, cursor: Optional[str] = None) -> Any:
         return data_of(
             self.transport.get(
