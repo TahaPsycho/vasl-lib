@@ -6,6 +6,7 @@ a renamed field fails here instead of at runtime against the live server.
 
 import json
 from datetime import datetime, timezone
+from uuid import UUID
 
 from conftest import FakeResponse, FakeSession
 
@@ -198,6 +199,12 @@ CASES = [
         {"move": {"from": "e2"}},
     ),
     (
+        lambda c: c.game_move("m1", {"cell": 4}),
+        "POST",
+        "/chat/games/m1/move",
+        {"move": {"cell": 4}},
+    ),
+    (
         lambda c: c.resign_game("m1"),
         "POST",
         "/chat/games/m1/resign",
@@ -290,7 +297,7 @@ def test_schedule_message_serialises_datetime_and_generates_client_id():
 
     body = json.loads(call["data"])
     assert body["sendAt"] == "2026-12-01T10:00:00+00:00"
-    assert len(body["clientId"]) == 36 and body["clientId"].count("-") == 4
+    assert str(UUID(body["clientId"])) == body["clientId"]
     assert body["roomId"] == "r1"
     assert body["content"] == "hi"
 
