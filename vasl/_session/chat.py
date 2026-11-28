@@ -102,7 +102,8 @@ class ChatMixin:
         return data_of(self.transport.post("/chat/media/presign", json_body=body))
 
     def vote_poll(self, message_id: str, options: Any) -> Any:
-        """Vote on a poll message; ``options`` is an option id or a list."""
+        """Vote on a poll message; ``options`` is a zero-based option index
+        (or a list of indices), which is the shape the app sends."""
 
         if isinstance(options, (str, int)):
             options = [options]
@@ -134,6 +135,13 @@ class ChatMixin:
         option: Optional[str] = None,
         cursor: Optional[str] = None,
     ) -> Any:
+        """Reactors of a poll option.
+
+        Anonymous polls answer ``403 POLL_ANONYMOUS`` (the default when a
+        poll is created without ``anonymous: false``), so only non-anonymous
+        polls expose their voters.
+        """
+
         return data_of(
             self.transport.get(
                 f"/chat/polls/{quote_segment(message_id)}/voters",
@@ -180,10 +188,13 @@ class ChatMixin:
         )
 
     def game_move(self, message_id: str, move: Any) -> Any:
-        """Play a move; the shape of ``move`` depends on the game.
+        """Play a move; ``move`` is the game-specific object the app sends.
 
-        The REST fallback posts ``{"move": …}`` only (the message id is in
-        the path); the socket payload carries ``messageId`` separately.
+        Shapes the app sends: xo ``{"cell": n}``, connect4 ``{"col": n}``,
+        memory ``{"flip": n}`` (all zero-based), rps ``{"choice": id}`` and
+        chess ``{"from": …, "to": …}`` with an optional ``promotion``. The
+        REST call posts ``{"move": …}`` only (the message id is in the path);
+        the socket payload carries ``messageId`` separately.
         """
 
         return data_of(
@@ -226,16 +237,15 @@ class ChatMixin:
 
         The app sends ``{roomId, sendAt, clientId, content}`` plus optional
         ``replyTo``, ``attachments`` and ``location``. ``send_at`` is an ISO
-        timestamp (a ``datetime`` is converted); ``client_id`` defaults to a
-        fresh UUID so a retried schedule is not created twice. ``extra`` is
-        merged last for fields newer than this SDK.
+        timestamp or a timezone-aware ``datetime`` (the app sends UTC);
+        ``client_id`` defaults to a fresh UUID so a retried schedule is not
+        created twice. ``extra`` is merged last for fields newer than this SDK.
         """
 
+        when = send_at.isoformat() if hasattr(send_at, "isoformat") else str(send_at)
         body: Dict[str, Any] = {
             "roomId": str(room_id),
-            "sendAt": send_at.isoformat()
-            if hasattr(send_at, "isoformat")
-            else str(send_at),
+            "sendAt": when,
             "clientId": client_id or str(uuid4()),
             "content": content,
         }
