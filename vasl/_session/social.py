@@ -222,9 +222,7 @@ class SocialMixin:
 
     def update_message_exceptions(self, **fields: Any) -> Any:
         return data_of(
-            self.transport.request_json(
-                "PATCH", "/user/privacy/message-exceptions", json_body=fields
-            )
+            self.transport.patch("/user/privacy/message-exceptions", json_body=fields)
         )
 
     def clear_message_exceptions(self, list_name: str) -> Any:
@@ -300,9 +298,7 @@ class SocialMixin:
 
     def update_theme(self, theme_id: str, **fields: Any) -> Any:
         return data_of(
-            self.transport.request_json(
-                "PATCH", f"/themes/{quote_segment(theme_id)}", json_body=fields
-            )
+            self.transport.patch(f"/themes/{quote_segment(theme_id)}", json_body=fields)
         )
 
     def delete_theme(self, theme_id: str) -> Any:

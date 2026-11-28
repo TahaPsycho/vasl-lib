@@ -238,11 +238,30 @@ class SessionClient(
         return self.transport.delete(f"/auth/sessions/{quote_segment(session_id)}")
 
     def change_password(
-        self, new_password: str, old_password: Optional[str] = None
+        self,
+        new_password: str,
+        current_password: Optional[str] = None,
+        *,
+        sign_out_others: bool = True,
+        old_password: Optional[str] = None,
     ) -> Any:
+        """Change the account password (``PUT /user/profile/password``).
+
+        The app sends ``currentPassword`` only when it is non-empty and always
+        sends ``signOutOthers`` (true by default). ``old_password`` is the
+        legacy keyword for ``current_password``; passing both with different
+        values raises ``TypeError``.
+        """
+
+        if old_password is not None:
+            if current_password is not None and current_password != old_password:
+                raise TypeError("pass current_password or old_password, not both")
+            current_password = old_password
+
         body: Dict[str, Any] = {"newPassword": new_password}
-        if old_password:
-            body["oldPassword"] = old_password
+        if current_password:
+            body["currentPassword"] = current_password
+        body["signOutOthers"] = bool(sign_out_others)
         return self.transport.request_json(
             "PUT", "/user/profile/password", json_body=body
         )
