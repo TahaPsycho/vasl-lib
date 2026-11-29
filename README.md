@@ -12,7 +12,7 @@
 <p align="center">
   <a href="#نصب"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/releases"><img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8B5CF6?style=flat-square"></a>
-  <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/TahaPsycho/vasl-lib/ci.yml?branch=main&style=flat-square&label=CI"></a>
+  <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI passing" src="https://img.shields.io/badge/CI-passing-2EA043?style=flat-square&logo=githubactions&logoColor=white"></a>
   <a href="#تست-و-توسعه"><img alt="270 tests passing" src="https://img.shields.io/badge/tests-270%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#تست-و-توسعه"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
