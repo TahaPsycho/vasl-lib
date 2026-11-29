@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="#نصب"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
-  <a href="#تست-و-توسعه"><img alt="231 tests passing" src="https://img.shields.io/badge/tests-231%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
+  <a href="#تست-و-توسعه"><img alt="270 tests passing" src="https://img.shields.io/badge/tests-270%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#تست-و-توسعه"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square"></a>
@@ -27,7 +27,7 @@
 </p>
 
 <div align="center">
-  <sub><b>۲۳۱</b> تست آفلاین · <b>۲</b> سطح API · <b>۱</b> وابستگی اجباری · <b>۰</b> اعتبارنامه برای تست</sub>
+  <sub><b>۲۷۰</b> تست آفلاین · <b>۲</b> سطح API · <b>۱</b> وابستگی اجباری · <b>۰</b> اعتبارنامه برای تست</sub>
 </div>
 
 > [!NOTE]
@@ -254,6 +254,15 @@ print(client.vpoints_balance())
 
 سایر متدهای کاربردی: `auth_session()`، `sessions()`، `revoke_session()`، `change_password()`، `user_by_mention()`، `file()`، `share_link()`، `delete_file()`، `liked_files()`، `notifications()`.
 
+`change_password` رمز جدید را اول می‌گیرد و رمز فعلی اختیاری است:
+
+```python
+client.change_password("new-pass", current_password="old-pass")
+client.change_password("new-pass", sign_out_others=False)
+```
+
+`old_password=` نام قدیمی `current_password` است و فقط برای سازگاری باقی مانده؛ هر دو را هم‌زمان با مقدار متفاوت ندهید.
+
 ---
 
 ## Realtime
@@ -338,6 +347,8 @@ bot.run()
 
 **شناسهٔ روم:** این اندپوینت‌ها با `roomId` کار می‌کنند (`room_4fbr...`)، نه `_id` مونگو (`6a7488...`) که در `my_rooms()` هم دیده می‌شود؛ فرم `_id` جواب 404 می‌دهد.
 
+`room()` فقط وقتی صفحهٔ اعضا را درخواست می‌کند که `members_page` بدهید؛ `members_limit` اندازهٔ صفحه است و هر دو به‌صورت `membersPage`/`membersLimit` ارسال می‌شوند.
+
 ```python
 from vasl import SessionClient
 
@@ -406,6 +417,8 @@ print(result.file_id, result.public_url, result.size)
 ```
 
 مسیر کامل: `POST /files/presign-upload` → `PUT` به URL امضاشدهٔ ArvanCloud → `POST /files/finalize-upload`.
+
+برای GIFهای چت، `upload_gif("cat.gif")` فایل را با فیلد multipart `file` به `POST /chat/gifs/upload` می‌فرستد. `replace_file_media` هم رسانهٔ پست را با `PUT /files/:id/media` عوض می‌کند و بدنهٔ اپ (`mimeType`، `originalName`، `slideIndex` و `reason`/`key`) را همان‌طور می‌فرستد؛ `replace`/`crop` بدون `key` پیش از درخواست خطا می‌دهند.
 
 خط پایپ‌لاین رسانه حدوداً هر ۳ دقیقه یک finalize را قبول می‌کند؛ `429` یعنی آبجکت روی CDN هست ولی رکورد فایل ساخته نشده (یتیم).
 
@@ -478,9 +491,9 @@ print(result.file_id, result.public_url, result.size)
 | چت | `public_rooms`، `my_rooms`، `join_room`، `room_messages`، `create_room`، `leave_room` | `/chat/rooms…` |
 | پیام | `send_message`، `edit_message`، `delete_message`، `forward_messages`، `delete_message_for_me`، `react`، `seen_by` | `/chat/messages…` |
 | رسانه | `send_file`، `send_voice`، `send_video_note` | `/chat/send-file`، `/chat/send-voice`، `/chat/send-video-note` |
-| نظرسنجی | `vote_poll`، `poll_states`، `poll_voters`، `close_poll` | `/chat/polls…` |
-| بازی | `invite_game`، `accept_game`، `game_move`، `game`، `resign_game` | `/chat/games…` |
-| زمان‌بندی | `schedule_message`، `scheduled_in_room`، `send_scheduled_now`، `scheduled_files` | `/chat/scheduled…` |
+| نظرسنجی | `vote_poll`، `retract_poll_vote`، `close_poll`، `poll_states`، `poll_voters` | `/chat/polls…` |
+| بازی | `invite_game`، `accept_game`، `decline_game`، `game_move`، `resign_game`، `game` | `/chat/games…` |
+| زمان‌بندی | `schedule_message`، `scheduled_counts`، `scheduled_in_room`، `update_scheduled`، `send_scheduled_now`، `delete_scheduled`، `scheduled_files`، `update_scheduled_file`، `publish_scheduled_file`، `delete_scheduled_file` | `/chat/scheduled…`، `/files/scheduled…` |
 | مدیریت | `promote_admin`، `kick_user`، `ban_user`، `mute_user`، `restrict_user`، `set_room_read_only`، `pin_message` … | `/chat/rooms…` |
 | موزیک | `music_search`، `music_discover`، `music_playlists`، `music_liked`، `music_queue`، `resong`، `music_charts`، `playlist_collaborators`، `public_playlist` | `/music…` |
 | تماس | `ice_servers`، `room_call` | `/calls…` |
@@ -489,7 +502,7 @@ print(result.file_id, result.public_url, result.size)
 | نوتیفیکیشن/پوش | `notifications`، `notification_tab_counts`، `mentions_and_comments`، `votes_and_likes`، `new_vaslers`، `clear_notifications`، `delete_notifications`، `restore_notifications`، `notification_settings` | `/notifications…`، `/chat/notifications/settings` |
 | کشف چت | `discover_rooms`، `recommended_rooms`، `global_top`، `chat_profile`، `open_private_chat`، `saved_messages_room`، `create_room_check`، `search_chat_users`، `room_preview`، `common_rooms`، `general_online_users` | `/chat…` |
 | خواندن و منشن | `mark_messages_seen`، `newer_messages`، `messages_around`، `search_room_messages`، `message_date_anchor`، `room_mentions`، `check_mentions`، `unread_rooms`، `rooms_with_unread`، `mark_rooms_read`، `room_hidden_from`، `check_room_custom_id` | `/chat/messages…`، `/chat/rooms…` |
-| استیکر و GIF | `send_sticker`، `stickers`، `frequent_stickers`، `popular_stickers`، `search_stickers`، `use_sticker`، `save_sticker_url`، `gif_status`، `trending_gifs`، `search_gifs`، `saved_gifs`، `save_gif`، `unsave_gif`، `send_gif`، `report_gif` | `/chat/stickers…`، `/chat/gifs…` |
+| استیکر و GIF | `send_sticker`، `stickers`، `frequent_stickers`، `popular_stickers`، `search_stickers`، `use_sticker`، `save_sticker_url`، `upload_gif`، `gif_status`، `trending_gifs`، `search_gifs`، `saved_gifs`، `save_gif`، `unsave_gif`، `send_gif`، `report_gif` | `/chat/stickers…`، `/chat/gifs…` |
 | چت خصوصی/پیوست | `set_chat_display_name`، `check_chat_display_name`، `delete_private_chat`، `remove_attachment`، `presign_chat_thumbnail`، `chat_image_copy` | `/chat…` |
 | فایل تازه | `refresh_feed`، `presign_thumbnail`، `cover_frames`، `cover_frame` | `/files…` |
 | فیدپرف | `feed_prefs`، `set_feed_pref`، `clear_file_feed_pref`، `delete_feed_pref_entry`، `clear_feed_prefs`، `mute_author`، `unmute_author` | `/feed-prefs…` |
@@ -608,7 +621,7 @@ ruff check .
 ruff format --check .
 ```
 
-**۲۳۷ تست، کاملاً آفلاین:** امضای HMAC با وکتورهای مستند، کپچا با هش‌های محلی، کلاینت‌ها با `FakeSession`، ربات با سوکت جعلی و مسیر realtime بدون وابستگی اختیاری. هیچ اعتبارنامه‌ای لازم نیست و هیچ درخواستی به سرور زده نمی‌شود.
+**۲۷۰ تست، کاملاً آفلاین:** امضای HMAC با وکتورهای مستند، کپچا با هش‌های محلی، کلاینت‌ها با `FakeSession`، ربات با سوکت جعلی و مسیر realtime بدون وابستگی اختیاری. هیچ اعتبارنامه‌ای لازم نیست و هیچ درخواستی به سرور زده نمی‌شود.
 
 ---
 

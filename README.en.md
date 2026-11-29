@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="#install"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
-  <a href="#tests-and-development"><img alt="231 tests passing" src="https://img.shields.io/badge/tests-231%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
+  <a href="#tests-and-development"><img alt="270 tests passing" src="https://img.shields.io/badge/tests-270%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#tests-and-development"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square"></a>
@@ -27,7 +27,7 @@
 </p>
 
 <div align="center">
-  <sub><b>237</b> offline tests · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
+  <sub><b>270</b> offline tests · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
 </div>
 
 > [!NOTE]
@@ -254,6 +254,15 @@ print(client.vpoints_balance())
 
 Other useful methods: `auth_session()`, `sessions()`, `revoke_session()`, `change_password()`, `user_by_mention()`, `file()`, `share_link()`, `delete_file()`, `liked_files()`, `notifications()`.
 
+`change_password` takes the new password first; the current password is optional:
+
+```python
+client.change_password("new-pass", current_password="old-pass")
+client.change_password("new-pass", sign_out_others=False)
+```
+
+`old_password=` is the legacy name for `current_password`; do not pass both with different values.
+
 ---
 
 ## Realtime
@@ -338,6 +347,8 @@ These are the same endpoints the web/mobile admin panel calls. The server decide
 
 **Room IDs:** these endpoints take a `roomId` (`room_4fbr...`), not the Mongo `_id` (`6a7488...`) that also appears in `my_rooms()`. The `_id` form returns 404.
 
+`room()` only requests a member page when you pass `members_page`; `members_limit` sets its size, and they travel as `membersPage`/`membersLimit`.
+
 ```python
 from vasl import SessionClient
 
@@ -407,6 +418,8 @@ print(result.file_id, result.public_url, result.size)
 
 Full path: `POST /files/presign-upload` → `PUT` to the signed ArvanCloud URL → `POST /files/finalize-upload`.
 
+For chat GIFs, `upload_gif("cat.gif")` posts the file in the multipart `file` field to `POST /chat/gifs/upload`. `replace_file_media` replaces a post's media through `PUT /files/:id/media`, forwarding the app's body (`mimeType`, `originalName`, `slideIndex`, `reason`/`key`); `replace`/`crop` fail before the request when `key` is missing.
+
 The media pipeline accepts roughly one finalize every three minutes; a `429` means the object reached the CDN but no file record was created (an orphan).
 
 On the developer API the contract is now snake_case: presign takes `mime_type`/`file_size`, answers `data.upload.url` plus `data.storage_key`, and finalize takes `storage_key` (with optional `name`/`tags`). `api.uploads.upload(..., name=..., tags=[...])` sends that shape and falls back to camelCase if a deployment rejects it. With the `upload.batch` grant, `api.uploads.batch([...])` handles up to 50 files per call.
@@ -460,9 +473,9 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 | Chat | `public_rooms`, `my_rooms`, `join_room`, `room_messages`, `create_room`, `leave_room` | `/chat/rooms…` |
 | Messages | `send_message`, `edit_message`, `delete_message`, `forward_messages`, `delete_message_for_me`, `react`, `seen_by` | `/chat/messages…` |
 | Media | `send_file`, `send_voice`, `send_video_note` | `/chat/send-file`, `/chat/send-voice`, `/chat/send-video-note` |
-| Polls | `vote_poll`, `poll_states`, `poll_voters`, `close_poll` | `/chat/polls…` |
-| Games | `invite_game`, `accept_game`, `game_move`, `game`, `resign_game` | `/chat/games…` |
-| Scheduling | `schedule_message`, `scheduled_in_room`, `send_scheduled_now`, `scheduled_files` | `/chat/scheduled…` |
+| Polls | `vote_poll`, `retract_poll_vote`, `close_poll`, `poll_states`, `poll_voters` | `/chat/polls…` |
+| Games | `invite_game`, `accept_game`, `decline_game`, `game_move`, `resign_game`, `game` | `/chat/games…` |
+| Scheduling | `schedule_message`, `scheduled_counts`, `scheduled_in_room`, `update_scheduled`, `send_scheduled_now`, `delete_scheduled`, `scheduled_files`, `update_scheduled_file`, `publish_scheduled_file`, `delete_scheduled_file` | `/chat/scheduled…`, `/files/scheduled…` |
 | Moderation | `promote_admin`, `kick_user`, `ban_user`, `mute_user`, `restrict_user`, `set_room_read_only`, `pin_message` … | `/chat/rooms…` |
 | Music | `music_search`, `music_discover`, `music_playlists`, `music_liked`, `music_queue`, `resong`, `music_charts`, `playlist_collaborators`, `public_playlist` | `/music…` |
 | Calls | `ice_servers`, `room_call` | `/calls…` |
@@ -471,7 +484,7 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 | Notifications/push | `notifications`, `notification_tab_counts`, `mentions_and_comments`, `votes_and_likes`, `new_vaslers`, `clear_notifications`, `delete_notifications`, `restore_notifications`, `notification_settings` | `/notifications…`, `/chat/notifications/settings` |
 | Chat discovery | `discover_rooms`, `recommended_rooms`, `global_top`, `chat_profile`, `open_private_chat`, `saved_messages_room`, `create_room_check`, `search_chat_users`, `room_preview`, `common_rooms`, `general_online_users` | `/chat…` |
 | Reading and mentions | `mark_messages_seen`, `newer_messages`, `messages_around`, `search_room_messages`, `message_date_anchor`, `room_mentions`, `check_mentions`, `unread_rooms`, `rooms_with_unread`, `mark_rooms_read`, `room_hidden_from`, `check_room_custom_id` | `/chat/messages…`, `/chat/rooms…` |
-| Stickers and GIFs | `send_sticker`, `stickers`, `frequent_stickers`, `popular_stickers`, `search_stickers`, `use_sticker`, `save_sticker_url`, `gif_status`, `trending_gifs`, `search_gifs`, `saved_gifs`, `save_gif`, `unsave_gif`, `send_gif`, `report_gif` | `/chat/stickers…`, `/chat/gifs…` |
+| Stickers and GIFs | `send_sticker`, `stickers`, `frequent_stickers`, `popular_stickers`, `search_stickers`, `use_sticker`, `save_sticker_url`, `upload_gif`, `gif_status`, `trending_gifs`, `search_gifs`, `saved_gifs`, `save_gif`, `unsave_gif`, `send_gif`, `report_gif` | `/chat/stickers…`, `/chat/gifs…` |
 | Private chat/attachments | `set_chat_display_name`, `check_chat_display_name`, `delete_private_chat`, `remove_attachment`, `presign_chat_thumbnail`, `chat_image_copy` | `/chat…` |
 | New file routes | `refresh_feed`, `presign_thumbnail`, `cover_frames`, `cover_frame` | `/files…` |
 | Feed prefs | `feed_prefs`, `set_feed_pref`, `clear_file_feed_pref`, `delete_feed_pref_entry`, `clear_feed_prefs`, `mute_author`, `unmute_author` | `/feed-prefs…` |
@@ -590,7 +603,7 @@ ruff check .
 ruff format --check .
 ```
 
-**231 tests, fully offline:** HMAC signing against fixed test vectors, captcha hashing locally, clients through `FakeSession`, the bot through a fake socket, and the realtime path without the optional dependency. No credentials are required and no request reaches the network.
+**270 tests, fully offline:** HMAC signing against fixed test vectors, captcha hashing locally, clients through `FakeSession`, the bot through a fake socket, and the realtime path without the optional dependency. No credentials are required and no request reaches the network.
 
 ---
 
