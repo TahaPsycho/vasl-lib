@@ -464,7 +464,7 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 |:---|:---|:---|
 | Login | `login`, `register` | `/auth/login`, `/auth/register` |
 | Session | `auth_session`, `sessions`, `revoke_session` | `/auth/session`, `/auth/sessions` |
-| Profile | `me`, `change_password` | `/user/profile` |
+| Profile | `me`, `change_password` | `/user/profile…` |
 | Mentions | `user_by_mention` | `/chat/users/mention-search?q=` |
 | Feed | `feed`, `liked_files` | `/files`, `/files/liked` |
 | Files | `file`, `upload`, `delete_file`, `replace_file_media`, `share_link`, `like_file`, `upvote_file`, `vote_file_poll`, `file_voters`, `activity` | `/files…` |
@@ -481,12 +481,12 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 | Calls | `ice_servers`, `room_call` | `/calls…` |
 | vpoints | `vpoints_balance`, `transfer_vpoints`, `topup_vpoints`, `vpoints_transactions` | `/vpoints…` |
 | Config | `app_config`, `upload_limits` | `/app/config`, `/app/upload-limits` |
-| Notifications/push | `notifications`, `notification_tab_counts`, `mentions_and_comments`, `votes_and_likes`, `new_vaslers`, `clear_notifications`, `delete_notifications`, `restore_notifications`, `notification_settings` | `/notifications…`, `/chat/notifications/settings` |
-| Chat discovery | `discover_rooms`, `recommended_rooms`, `global_top`, `chat_profile`, `open_private_chat`, `saved_messages_room`, `create_room_check`, `search_chat_users`, `room_preview`, `common_rooms`, `general_online_users` | `/chat…` |
+| Notifications | `notifications`, `notification_tab_counts`, `mentions_and_comments`, `votes_and_likes`, `new_vaslers`, `clear_notifications`, `delete_notifications`, `restore_notifications`, `notification_settings` | `/notifications…`, `/chat/notifications/settings` |
+| Chat discovery/presence | `discover_rooms`, `recommended_rooms`, `global_top`, `open_private_chat`, `saved_messages_room`, `create_room_check`, `search_chat_users`, `room_preview`, `common_rooms`, `general_online_users` | `/chat…` |
 | Reading and mentions | `mark_messages_seen`, `newer_messages`, `messages_around`, `search_room_messages`, `message_date_anchor`, `room_mentions`, `check_mentions`, `unread_rooms`, `rooms_with_unread`, `mark_rooms_read`, `room_hidden_from`, `check_room_custom_id` | `/chat/messages…`, `/chat/rooms…` |
 | Stickers and GIFs | `send_sticker`, `stickers`, `frequent_stickers`, `popular_stickers`, `search_stickers`, `use_sticker`, `save_sticker_url`, `upload_gif`, `gif_status`, `trending_gifs`, `search_gifs`, `saved_gifs`, `save_gif`, `unsave_gif`, `send_gif`, `report_gif` | `/chat/stickers…`, `/chat/gifs…` |
-| Private chat/attachments | `set_chat_display_name`, `check_chat_display_name`, `delete_private_chat`, `remove_attachment`, `presign_chat_thumbnail`, `chat_image_copy` | `/chat…` |
-| New file routes | `refresh_feed`, `presign_thumbnail`, `cover_frames`, `cover_frame` | `/files…` |
+| Chat profile/attachments | `chat_profile`, `set_chat_display_name`, `check_chat_display_name`, `delete_private_chat`, `remove_attachment`, `presign_chat_thumbnail`, `chat_image_copy` | `/chat…` |
+| Feed and covers | `refresh_feed`, `presign_thumbnail`, `cover_frames`, `cover_frame` | `/files…` |
 | Feed prefs | `feed_prefs`, `set_feed_pref`, `clear_file_feed_pref`, `delete_feed_pref_entry`, `clear_feed_prefs`, `mute_author`, `unmute_author` | `/feed-prefs…` |
 | Video edit | `start_video_edit`, `video_edit_status`, `cancel_video_edit` | `/files/video-edit…` |
 | Photos/avatars | `upload_room_avatar`, `upload_room_banner`, `upload_profile_avatar`, `upload_profile_background`, `delete_room_photo`, `set_main_room_photo`, `remove_room_avatar`, `remove_room_banner`, `set_room_hidden_from`, `delete_profile_photo`, `set_main_profile_photo`, `remove_profile_avatar`, `remove_profile_background` | `/chat/rooms…`, `/user/profile…` |
