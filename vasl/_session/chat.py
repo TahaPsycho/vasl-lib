@@ -323,13 +323,7 @@ class ChatMixin:
         )
 
     def chat_image_copy(self, url: str) -> bytes:
-        """Copy a chat attachment image through the chat proxy (blob response).
-
-        Pass ``message["file"]["url"]`` from a real chat attachment (the full
-        ``https://cdn.v-storage.cloud/chat-files/...`` URL). Arbitrary image
-        URLs, including playlist artwork, and ``file["filename"]`` are rejected
-        by the server with a 400 "invalid chat file" response.
-        """
+        """Download a chat attachment image (``file["url"]``) as raw bytes."""
 
         response = self.transport.request(
             "GET", "/chat/image-copy", params={"u": str(url)}, stream=True

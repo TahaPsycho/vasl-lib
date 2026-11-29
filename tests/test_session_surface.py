@@ -6,6 +6,7 @@ a renamed field fails here instead of at runtime against the live server.
 
 import json
 from datetime import datetime, timezone
+from urllib.parse import quote
 from uuid import UUID
 
 import pytest
@@ -1100,10 +1101,7 @@ def test_chat_image_copy_returns_blob_bytes():
     assert client.chat_image_copy(url) == b"IMG"
     call = session.last_call
     assert call["method"] == "GET"
-    assert (
-        "/chat/image-copy?u=https%3A%2F%2Fcdn.v-storage.cloud%2Fchat-files%2F123%2Fphoto.png"
-        in call["url"]
-    )
+    assert call["url"].endswith(f"/chat/image-copy?u={quote(url, safe='')}")
     assert call["stream"] is True
     assert response.closed is True
 
