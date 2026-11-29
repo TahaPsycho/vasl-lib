@@ -188,6 +188,7 @@ CASES = [
         "/chat/polls/state",
         {"messageIds": ["m1", "m2"]},
     ),
+    (lambda c: c.close_poll("m1"), "POST", "/chat/polls/m1/close"),
     (
         lambda c: c.invite_game("r1", "chess"),
         "POST",
@@ -229,6 +230,11 @@ CASES = [
         lambda c: c.send_scheduled_now("s1"),
         "POST",
         "/chat/scheduled/s1/send-now",
+    ),
+    (
+        lambda c: c.publish_scheduled_file("f1"),
+        "POST",
+        "/files/scheduled/f1/publish-now",
     ),
     (
         lambda c: c.music_charts("month"),
@@ -289,10 +295,15 @@ CASES = [
         },
     ),
     (
-        lambda c: c.send_sticker("c1", stickerId="s1"),
+        lambda c: c.send_sticker(
+            "c1", stickerUrl="https://cdn.v-storage.cloud/stickers/sticker_1.webp"
+        ),
         "POST",
         "/chat/send-sticker",
-        {"stickerId": "s1", "clientMessageId": "c1"},
+        {
+            "stickerUrl": "https://cdn.v-storage.cloud/stickers/sticker_1.webp",
+            "clientMessageId": "c1",
+        },
     ),
     (
         lambda c: c.discover_rooms("cats"),
@@ -891,14 +902,8 @@ def test_new_session_routes():
         _assert(_call(func), method, path, body, query)
 
 
-def test_accept_game_handles_missing_and_string_supports():
+def test_accept_game_posts_an_empty_body():
     _assert(_call(lambda c: c.accept_game("m1")), "POST", "/chat/games/m1/accept", {})
-    _assert(
-        _call(lambda c: c.accept_game("m1", "chess")),
-        "POST",
-        "/chat/games/m1/accept",
-        {"supports": ["chess"]},
-    )
 
 
 def test_send_sticker_reuses_temp_id_or_generates_a_client_message_id():
@@ -906,12 +911,15 @@ def test_send_sticker_reuses_temp_id_or_generates_a_client_message_id():
         [FakeResponse(200, {"data": {}}), FakeResponse(200, {"data": {}})]
     )
     client = SessionClient("t", session=session)
+    url = "https://cdn.v-storage.cloud/stickers/sticker_1.webp"
 
-    client.send_sticker(stickerId="s1", tempId="tmp-1")
-    client.send_sticker(stickerId="s1")
+    client.send_sticker(stickerUrl=url, tempId="tmp-1")
+    client.send_sticker(stickerUrl=url)
 
     reused = json.loads(session.calls[0]["data"])
     generated = json.loads(session.calls[1]["data"])
+    assert reused["stickerUrl"] == url
+    assert generated["stickerUrl"] == url
     assert reused["clientMessageId"] == "tmp-1"
     assert str(UUID(generated["clientMessageId"])) == generated["clientMessageId"]
 

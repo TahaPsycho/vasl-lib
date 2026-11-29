@@ -677,8 +677,8 @@ class ChatMixin:
         )
 
     def vote_poll(self, message_id: str, options: Any) -> Any:
-        """Vote on a poll message; ``options`` is a zero-based option index
-        (or a list of indices), which is the shape the app sends."""
+        """Vote on a poll message; ``options`` is the selected option value
+        (or a list of values), sent in the app's ``{"options": [...]}`` body."""
 
         if isinstance(options, (str, int)):
             options = [options]
@@ -691,9 +691,7 @@ class ChatMixin:
         return self.transport.delete(f"/chat/polls/{quote_segment(message_id)}/vote")
 
     def close_poll(self, message_id: str) -> Any:
-        return self.transport.post(
-            f"/chat/polls/{quote_segment(message_id)}/close", json_body={}
-        )
+        return self.transport.post(f"/chat/polls/{quote_segment(message_id)}/close")
 
     def poll_states(self, message_ids: Any) -> Any:
         """Current tally for several poll messages in one request."""
@@ -710,7 +708,7 @@ class ChatMixin:
         option: Optional[str] = None,
         cursor: Optional[str] = None,
     ) -> Any:
-        """Reactors of a poll option.
+        """Voters for a poll option.
 
         Anonymous polls answer ``403 POLL_ANONYMOUS`` (the default when a
         poll is created without ``anonymous: false``), so only non-anonymous
@@ -736,15 +734,10 @@ class ChatMixin:
             )
         )
 
-    def accept_game(self, message_id: str, supports: Optional[Any] = None) -> Any:
-        if isinstance(supports, str):
-            supports = [supports]
-        body: Dict[str, Any] = {}
-        if supports is not None:
-            body["supports"] = list(supports)
+    def accept_game(self, message_id: str) -> Any:
         return data_of(
             self.transport.post(
-                f"/chat/games/{quote_segment(message_id)}/accept", json_body=body
+                f"/chat/games/{quote_segment(message_id)}/accept", json_body={}
             )
         )
 
@@ -890,7 +883,7 @@ class ChatMixin:
 
     def publish_scheduled_file(self, file_id: str) -> Any:
         return self.transport.post(
-            f"/files/scheduled/{quote_segment(file_id)}/publish-now", json_body={}
+            f"/files/scheduled/{quote_segment(file_id)}/publish-now"
         )
 
     def delete_scheduled_file(self, file_id: str) -> Any:
