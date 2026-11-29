@@ -1,3 +1,5 @@
+import time
+
 import pytest
 from conftest import FakeClient, FakeRealtime
 
@@ -460,12 +462,15 @@ def test_cooldown_table_is_pruned_instead_of_growing_forever():
         calls.append(1)
 
     bot.start(block=False)
-    bot._cooldowns = {(f"user{i}", "slow"): 0.0 for i in range(1100)}
+    # Expired entries carry a real timestamp; the monotonic clock has an
+    # arbitrary origin, so "old" has to be relative to now, not 0.0.
+    stale = time.monotonic() - 3600.0
+    bot._cooldowns = {(f"user{i}", "slow"): stale for i in range(1100)}
     realtime.emit("new-message", {"roomId": "r1", "userId": "7", "content": ".slow"})
 
     assert calls == [1]
     assert len(bot._cooldowns) < 1100
-    assert ("7", "slow") in bot._cooldowns
+    assert set(bot._cooldowns) == {("7", "slow")}
 
 
 def test_start_passes_the_timeout_to_a_connect_that_accepts_it():
