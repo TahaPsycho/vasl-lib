@@ -856,7 +856,11 @@ class VaslBot:
             key = (message.sender_id, command.name)
             now = time.monotonic()
             with self._cooldown_lock:
-                if now - self._cooldowns.get(key, 0.0) < cooldown:
+                # A missing key must never look like an expired entry: the
+                # clock counts from an arbitrary origin (boot time), so a 0.0
+                # default would swallow the first call on a fresh machine.
+                seen = self._cooldowns.get(key)
+                if seen is not None and now - seen < cooldown:
                     return
                 self._cooldowns[key] = now
                 # Long-lived bots see unbounded (sender, command) keys; prune

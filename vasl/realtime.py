@@ -287,8 +287,10 @@ class Realtime:
         if extra:
             payload.update(extra)
         with self._send_lock:
-            last = self._last_send_by_room.get(room_id, 0.0)
-            wait = last + self.send_gap - time.monotonic()
+            last = self._last_send_by_room.get(room_id)
+            # Only a room we already sent to can make us wait; the monotonic
+            # clock starts at boot, so 0.0 is not a safe "never sent" marker.
+            wait = 0.0 if last is None else last + self.send_gap - time.monotonic()
             if wait > 0:
                 time.sleep(wait)
             try:
