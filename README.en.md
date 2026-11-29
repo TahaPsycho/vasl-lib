@@ -6,11 +6,13 @@
 
 <p align="center">
   <strong>The Python client for Vasl — from your first request to an always-on bot.</strong><br>
-  Two API surfaces, realtime chat, uploads, room moderation and a bot framework in one clean package.
+  Two API surfaces, 358 methods, realtime chat, uploads, room moderation and a bot framework in one clean package.
 </p>
 
 <p align="center">
   <a href="#install"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
+  <a href="https://github.com/TahaPsycho/vasl-lib/releases"><img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8B5CF6?style=flat-square"></a>
+  <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/TahaPsycho/vasl-lib/ci.yml?branch=main&style=flat-square&label=CI"></a>
   <a href="#tests-and-development"><img alt="270 tests passing" src="https://img.shields.io/badge/tests-270%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#tests-and-development"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
@@ -27,8 +29,16 @@
 </p>
 
 <div align="center">
-  <sub><b>270</b> offline tests · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
+  <sub><b>270</b> offline tests · <b>358</b> methods · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
 </div>
+
+```python
+from vasl import SessionClient
+
+client = SessionClient()                        # token from VASL_TOKEN
+print(client.me()["displayName"])               # profile
+client.send_message("room_id", "hello from vasl-sdk")
+```
 
 > [!NOTE]
 > This is an **unofficial** project and is not affiliated with the Vasl team. `DevClient` targets the official developer API (`/api/v1`). `SessionClient` targets the same internal API the web and mobile apps use; it has no official documentation and may change without notice. For production integrations, `DevClient` is the more stable choice.
