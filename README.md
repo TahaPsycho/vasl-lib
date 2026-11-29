@@ -6,11 +6,13 @@
 
 <p align="center">
   <strong>کلاینت پایتونی وصل (Vasl)؛ از اولین درخواست تا ربات همیشه‌روشن.</strong><br>
-  دو سطح API، سوکت زنده، آپلود، مدیریت روم و یک فریم‌ورک ربات — همه در یک پکیج تمیز.
+  دو سطح API، ۳۵۸ متد، سوکت زنده، آپلود، مدیریت روم و یک فریم‌ورک ربات — همه در یک پکیج تمیز.
 </p>
 
 <p align="center">
   <a href="#نصب"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
+  <a href="https://github.com/TahaPsycho/vasl-lib/releases"><img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8B5CF6?style=flat-square"></a>
+  <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/TahaPsycho/vasl-lib/ci.yml?branch=main&style=flat-square&label=CI"></a>
   <a href="#تست-و-توسعه"><img alt="270 tests passing" src="https://img.shields.io/badge/tests-270%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#تست-و-توسعه"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
@@ -27,8 +29,16 @@
 </p>
 
 <div align="center">
-  <sub><b>۲۷۰</b> تست آفلاین · <b>۲</b> سطح API · <b>۱</b> وابستگی اجباری · <b>۰</b> اعتبارنامه برای تست</sub>
+  <sub><b>۲۷۰</b> تست آفلاین · <b>۳۵۸</b> متد · <b>۲</b> سطح API · <b>۱</b> وابستگی اجباری · <b>۰</b> اعتبارنامه برای تست</sub>
 </div>
+
+```python
+from vasl import SessionClient
+
+client = SessionClient()                        # توکن از VASL_TOKEN
+print(client.me()["displayName"])               # پروفایل
+client.send_message("room_id", "سلام از vasl-sdk")
+```
 
 > [!NOTE]
 > این پروژه **رسمی نیست** و وابستگی به تیم وصل ندارد. `DevClient` روی API رسمی توسعه‌دهنده (`/api/v1`) کار می‌کند. `SessionClient` روی همان API داخلی اپ کار می‌کند که مستند رسمی ندارد و ممکن است بدون اطلاع تغییر کند؛ برای محصول جدی، `DevClient` انتخاب پایدارتری است.
