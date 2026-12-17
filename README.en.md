@@ -13,7 +13,7 @@
   <a href="#install"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/releases"><img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8B5CF6?style=flat-square"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI passing" src="https://img.shields.io/badge/CI-passing-2EA043?style=flat-square&logo=githubactions&logoColor=white"></a>
-  <a href="#tests-and-development"><img alt="279 tests passing" src="https://img.shields.io/badge/tests-279%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
+  <a href="#tests-and-development"><img alt="291 tests passing" src="https://img.shields.io/badge/tests-291%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#tests-and-development"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square"></a>
@@ -25,11 +25,12 @@
   <a href="#two-api-surfaces">Two API surfaces</a> ·
   <a href="#bots">Bots</a> ·
   <a href="#endpoint-map">Endpoint map</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
   <a href="README.md">فارسی</a>
 </p>
 
 <div align="center">
-  <sub><b>279</b> offline tests · <b>358</b> methods · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
+  <sub><b>291</b> offline tests · <b>358</b> methods · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
 </div>
 
 ```python
@@ -356,7 +357,7 @@ Inside `ctx` you get `ctx.message` (raw payload plus normalized fields), `ctx.ro
 The framework checks the token at startup and logs in again with the password if it is rejected, joins rooms before subscribing, isolates handler errors, applies per-user and per-command cooldowns, respects the configured room list, ignores its own messages, and resolves admin roles fail-closed.
 
 > [!NOTE]
-> If the token expires while the bot is running, restart it. For short-lived tokens, use display name + password so the bot can log in again automatically.
+> With `display_name` and `password`, the token stays fresh while the bot runs: `VaslBot` checks the JWT `exp` claim before each realtime connect/reconnect (with a `token_refresh_margin=60` second margin) and, after a 401/`SessionExpired`, logs in again and replays the rejected request once. Call `bot.refresh_token()` or `bot.refresh_token(force=True)` for a manual refresh. Tokens without an `exp` claim are left alone.
 
 ---
 
@@ -445,7 +446,7 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 
 ---
 
-## What's new in 0.2.0 (API review, 2026-11)
+## What's new in 0.2.0
 
 - The documented developer base is `https://vasl.club/api/v1`, but that host currently serves an expired TLS certificate (checked 2026-11-26); the SDK keeps the working host as its default. Point `VASL_DEV_BASE` or `base_url=` at the documented host when it is reachable.
 - `uploads.presign/finalize` no longer take `legacy=`; the fallback to camelCase is automatic and fires only when the server rejects the documented body as invalid.
@@ -453,6 +454,10 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 - New `POST /uploads/batch` (`uploads.batch`), the snake_case upload contract (above), and search anchors that now include `q` (plus `year_from`, `duration_min`, `has_lyrics`, `language`, `min_plays`, `sort`, `fields`; `next_cursor` only with `sort="newest"`). `/search/vasls` also filters `media`, `has_poll`, `is_revasl`, `min_views`, `min_upvotes`.
 - New session groups: chat games (chess, xo, rps, connect4, memory), polls, stories, post comments, message forward/delete-for-me/reactions/seen-by, scheduled messages and posts, music queue/resong/charts/daily mixes/playlist collaborators/lyrics, vpoints transfers and top-ups, room media/summary/read-state, song detection, post collaborations, upload limits, notification tabs, leaderboard and room call state.
 - Bundle-verified bodies vs. pass-through: `unblock_user` is the same `POST /user/:id/block` with `{"block": false}` (not `DELETE`), `unreact` sends `DELETE …/reactions` with no body (it clears your reaction, no emoji), `answer_story_question` sends `{"text": …}`, and the game/poll calls match the app (`game_move` sends only `{"move": …}`; `accept_game`/`decline_game`/`resign_game` send `{}` and only `close_poll`/`send_scheduled_now`/`publish_scheduled_file` carry no body). `schedule_message` is built in the web bundle as `{roomId, sendAt, clientId, content}` (optionally `replyTo`/`attachments`/`location`) with an ISO `sendAt`; the SDK method now implements that contract with `send_at` plus a generated `client_id`. For `post_text` the bundle only shows the whole object being forwarded, so the payload is sent unchanged and its keys are the caller's responsibility.
+- **New helpers and resilience:** `emoji()` builds custom-emoji shortcodes (`:cats_cutecat:`); `VaslBot` refreshes an expiring JWT before each realtime connect/reconnect and, after a `401`, logs in again and replays the rejected REST request once (`refresh_token()`, `token_refresh_margin=`); `Transport` adds client-side pacing (`min_interval=`), jitter on backoff (`jitter=`), a structured log callback (`log=`), retries `POST` only on `429` (never on `5xx`), retries `408` for idempotent calls and accepts `Retry-After` as seconds or an HTTP date.
+- **Safer request builders:** required payload keys (`content`, `roomId`, `name`, `q`, `songId`, `trackId`, `storage_key`) can no longer be overwritten by caller-supplied fields; `_ids` accepts `None`, one id or an iterable; `song_detect` reuses the shared upload reader; `parse_file_id` and `parse_presign` look through nested containers.
+- **Testing:** opt-in read-only live contract tests live in `tests/live/` (`pytest -m live`) with an optional `live-contract.yml` workflow; the default suite runs **291** offline tests.
+- Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -586,7 +591,14 @@ except VaslError as exc:
     print(exc.status, exc.code, exc.request_id)
 ```
 
-Automatic retries apply only to idempotent requests (GET/HEAD/OPTIONS/PUT/DELETE) and only on 429/5xx, honoring `Retry-After`. POSTs are never retried automatically, so a message or ban cannot be duplicated.
+Automatic retries apply to idempotent requests (GET/HEAD/OPTIONS/PUT/DELETE) on 408/429/5xx and to POST only on 429 (POST is never retried on 5xx, so a message or ban cannot be duplicated). `Retry-After` is honored without jitter; exponential backoff carries jitter.
+
+```python
+client = SessionClient(min_interval=0.5, jitter=0.25, log=print)
+# min_interval: minimum gap between requests; jitter: backoff only;
+# log: callback receiving a structured dict with request_id, method, path,
+# status, duration_ms, attempt, retry_in, code (no token or body).
+```
 
 On a legacy Windows console (cp1252), printing Persian text raises `UnicodeEncodeError`; call this once at startup:
 
@@ -618,11 +630,20 @@ vasl devapi health --signed          # level 2+
 python -m pip install -e ".[dev]"
 
 pytest
-ruff check .
-ruff format --check .
+ruff check vasl tests
+ruff format --check vasl tests
 ```
 
-**279 tests, fully offline:** HMAC signing against fixed test vectors, captcha hashing locally, clients through `FakeSession`, the bot through a fake socket, and the realtime path without the optional dependency. No credentials are required and no request reaches the network.
+**291 offline tests:** HMAC signing against fixed test vectors, captcha hashing locally, clients through `FakeSession`, the bot through a fake socket, and the realtime path without the optional dependency. No credentials are required and no request reaches the network.
+
+Opt-in live contract tests live in `tests/live/` and are skipped by default in public CI. They are read-only and run only with environment variables:
+
+```bash
+VASL_LIVE_TESTS=1 VASL_LIVE_TOKEN="$VASL_TOKEN" pytest -m live
+VASL_LIVE_TESTS=1 VASL_LIVE_API_KEY="$VASL_API_KEY" pytest -m live
+```
+
+No secret is stored in the repository; the optional `live-contract.yml` workflow runs only with GitHub secrets or a manual dispatch.
 
 ---
 
@@ -647,10 +668,12 @@ vasl-sdk/
 │   ├── _session/      # SessionClient domain mixins
 │   ├── realtime.py    # Realtime over Socket.IO
 │   ├── bot.py         # VaslBot, Context, Message, Command
+│   ├── emojis.py      # custom-emoji shortcode helper
 │   └── cli.py         # the vasl command
+├── CHANGELOG.md       # release history
 ├── examples/          # 5 runnable examples
 ├── assets/            # README banner
-└── tests/             # offline tests (no server calls)
+└── tests/             # offline tests + live/ (opt-in, skipped by default)
 ```
 
 </details>
@@ -700,7 +723,7 @@ From your browser's Local Storage after signing in to `vasl.social`: the `vasl_j
 <details>
 <summary><b>Why are POSTs not retried?</b></summary>
 
-Replaying a POST can create a duplicate message, comment or ban. Automatic retries are limited to idempotent methods and to 429/5xx responses.
+Replaying a POST can create a duplicate message, comment or ban. Idempotent methods retry on 408/429/5xx; a POST is retried only on 429, never on 5xx.
 </details>
 
 <details>

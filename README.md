@@ -13,7 +13,7 @@
   <a href="#نصب"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/releases"><img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8B5CF6?style=flat-square"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI passing" src="https://img.shields.io/badge/CI-passing-2EA043?style=flat-square&logo=githubactions&logoColor=white"></a>
-  <a href="#تست-و-توسعه"><img alt="279 tests passing" src="https://img.shields.io/badge/tests-279%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
+  <a href="#تست-و-توسعه"><img alt="291 tests passing" src="https://img.shields.io/badge/tests-291%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#تست-و-توسعه"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square"></a>
@@ -25,11 +25,12 @@
   <a href="#دو-سطح-api">دو سطح API</a> ·
   <a href="#ربات">ربات</a> ·
   <a href="#نقشهٔ-اندپوینتها">نقشهٔ اندپوینت‌ها</a> ·
+  <a href="CHANGELOG.md">تغییرات</a> ·
   <a href="README.en.md">English</a>
 </p>
 
 <div align="center">
-  <sub><b>۲۷۹</b> تست آفلاین · <b>۳۵۸</b> متد · <b>۲</b> سطح API · <b>۱</b> وابستگی اجباری · <b>۰</b> اعتبارنامه برای تست</sub>
+  <sub><b>۲۹۱</b> تست آفلاین · <b>۳۵۸</b> متد · <b>۲</b> سطح API · <b>۱</b> وابستگی اجباری · <b>۰</b> اعتبارنامه برای تست</sub>
 </div>
 
 ```python
@@ -356,7 +357,7 @@ bot.run()
 فریم‌ورک خودش: بررسی توکن در شروع و ورود مجدد با رمز در صورت رد شدن، عضویت در اتاق‌ها پیش از subscribe، جدا کردن خطای هر هندلر، کول‌داون هر کاربر/دستور، فیلتر اتاق‌ها و پیام‌های خود ربات، و بررسی fail-closed نقش ادمین را انجام می‌دهد.
 
 > [!NOTE]
-> اگر توکن وسط اجرا منقضی شود، ربات باید restart شود. برای توکن‌های کوتاه‌عمر از نام نمایشی + رمز استفاده کنید تا لاگین مجدد خودکار انجام شود.
+> اگر `display_name` و `password` بدهید، توکن وسط اجرا خودکار تازه می‌شود: `VaslBot` پیش از هر اتصال/اتصال مجدد realtime با خواندن claim `exp` (با حاشیهٔ `token_refresh_margin=60` ثانیه) و همچنین پس از ۴۰۱/`SessionExpired` دوباره login می‌کند و درخواست ردشده را یک‌بار تکرار می‌کند. برای refresh دستی `bot.refresh_token()` یا `bot.refresh_token(force=True)` را صدا بزنید. توکن بدون `exp` دست‌نخورده می‌ماند.
 
 ---
 
@@ -445,7 +446,7 @@ print(result.file_id, result.public_url, result.size)
 
 ---
 
-## تازه‌های ۰.۲.۰ (بازبینی API در ۲۰۲۶-۱۱)
+## تازه‌های ۰.۲.۰
 
 **API توسعه‌دهنده**
 
@@ -471,6 +472,15 @@ print(result.file_id, result.public_url, result.size)
 **بدنه‌های استخراج‌شده در برابر pass-through**
 
 مسیر و بدنهٔ `unblock_user` (همان `POST /user/:id/block` با `{"block": false}`)، `unreact` (`DELETE` بدون بدنه؛ ایموجی انتخاب نمی‌شود)، `answer_story_question` (`{"text": …}`) و بازی/نظرسنجی (`game_move` فقط `{"move": …}`، `accept_game`/`decline_game`/`resign_game` بدنهٔ `{}` دارند و فقط `close_poll`/`send_scheduled_now`/`publish_scheduled_file` بدون بدنه‌اند) از باندل وب استخراج و اصلاح شده‌اند. `schedule_message` در باندل وب با `{roomId, sendAt, clientId, content}` (و به‌صورت اختیاری `replyTo`/`attachments`/`location`) ساخته می‌شود و `sendAt` ایزو است؛ متد SDK همین قرارداد را با `send_at` و `client_id` خودساز پیاده می‌کند. برای `post_text` باندل فقط نشان می‌دهد که کل آبجکت پاس داده می‌شود؛ بنابراین payload بدون افزودن یا تغییر هیچ فیلدی ارسال می‌شود و کلیدها مسؤولیت فراخوان‌کننده هستند.
+
+**هلپرها و مقاوم‌سازی تازه**
+
+- `emoji()` شورت‌کد ایموجی‌های سفارشی را می‌سازد (`:cats_cutecat:`).
+- `VaslBot` توکن JWT در حال انقضا را پیش از هر اتصال/اتصال مجدد realtime تازه می‌کند و پس از `401` یک‌بار دوباره login می‌کند و درخواست REST ردشده را تکرار می‌کند (`refresh_token()`، `token_refresh_margin=`).
+- `Transport` فاصله‌گذاری سمت کلاینت (`min_interval=`)، jitter روی backoff (`jitter=`)، callback لاگ ساختاریافته (`log=`) و تکرار `POST` فقط روی `429` (نه `5xx`)، تکرار `408` برای درخواست‌های idempotent و پذیرش `Retry-After` به ثانیه یا تاریخ HTTP را دارد.
+- ساخت بدنه‌ها امن‌تر شد: کلیدهای الزامی (`content`، `roomId`، `name`، `q`، `songId`، `trackId`، `storage_key`) دیگر با فیلدهای اختیاری بازنویسی نمی‌شوند؛ `_ids` مقدار `None`، یک شناسه یا iterable را می‌پذیرد؛ `song_detect` از خوانندهٔ مشترک آپلود استفاده می‌کند؛ `parse_file_id` و `parse_presign` درون محفظه‌های تودرتو را هم می‌گردند.
+- تست‌های قرارداد زندهٔ read-only به‌صورت اختیاری در `tests/live/` هستند (`pytest -m live`) با workflow اختیاری `live-contract.yml`؛ مجموعهٔ پیش‌فرض **۲۹۱** تست آفلاین دارد.
+- فهرست کامل تغییرات: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -604,7 +614,14 @@ except VaslError as exc:
     print(exc.status, exc.code, exc.request_id)
 ```
 
-ری‌ترای خودکار فقط برای درخواست‌های idempotent (GET/HEAD/OPTIONS/PUT/DELETE) روی ۴۲۹ و ۵xx انجام می‌شود و `Retry-After` را رعایت می‌کند؛ POSTها هرگز خودکار تکرار نمی‌شوند تا پیام یا بن تکراری ساخته نشود.
+ری‌ترای خودکار برای درخواست‌های idempotent (GET/HEAD/OPTIONS/PUT/DELETE) روی ۴۰۸/۴۲۹/۵xx و برای POST فقط روی ۴۲۹ انجام می‌شود (POST روی ۵xx تکرار نمی‌شود تا پیام یا بن تکراری ساخته نشود). `Retry-After` بدون jitter رعایت می‌شود و backoff نمایی jitter دارد.
+
+```python
+client = SessionClient(min_interval=0.5, jitter=0.25, log=print)
+# min_interval: حداقل فاصلهٔ بین درخواست‌ها؛ jitter: فقط روی backoff؛
+# log: callback با دیکشنری ساختاریافته شامل request_id, method, path,
+# status, duration_ms, attempt, retry_in, code (بدون توکن/بدنه).
+```
 
 در کنسول قدیمی ویندوز (cp1252) چاپ متن فارسی، خطای `UnicodeEncodeError` می‌دهد؛ یک‌بار در ابتدای برنامه صدا بزنید:
 
@@ -636,11 +653,20 @@ vasl devapi health --signed          # سطح ۲+
 python -m pip install -e ".[dev]"
 
 pytest
-ruff check .
-ruff format --check .
+ruff check vasl tests
+ruff format --check vasl tests
 ```
 
-**۲۷۹ تست، کاملاً آفلاین:** امضای HMAC با وکتورهای مستند، کپچا با هش‌های محلی، کلاینت‌ها با `FakeSession`، ربات با سوکت جعلی و مسیر realtime بدون وابستگی اختیاری. هیچ اعتبارنامه‌ای لازم نیست و هیچ درخواستی به سرور زده نمی‌شود.
+**۲۹۱ تست آفلاین:** امضای HMAC با وکتورهای مستند، کپچا با هش‌های محلی، کلاینت‌ها با `FakeSession`، ربات با سوکت جعلی و مسیر realtime بدون وابستگی اختیاری. هیچ اعتبارنامه‌ای لازم نیست و هیچ درخواستی به سرور زده نمی‌شود.
+
+تست‌های قرارداد زندهٔ اختیاری در `tests/live/` هستند و به‌صورت پیش‌فرض در CI عمومی skip می‌شوند. فقط read-only و با متغیر محیطی اجرا می‌شوند:
+
+```bash
+VASL_LIVE_TESTS=1 VASL_LIVE_TOKEN="$VASL_TOKEN" pytest -m live
+VASL_LIVE_TESTS=1 VASL_LIVE_API_KEY="$VASL_API_KEY" pytest -m live
+```
+
+هیچ secretی در مخزن ذخیره نمی‌شود؛ workflow اختیاری `live-contract.yml` هم فقط با secrets گیت‌هاب یا اجرای دستی کار می‌کند.
 
 ---
 
@@ -665,10 +691,12 @@ vasl-sdk/
 │   ├── _session/      # mixinهای دامنه‌ای SessionClient
 │   ├── realtime.py    # Realtime روی Socket.IO
 │   ├── bot.py         # VaslBot، Context، Message، Command
+│   ├── emojis.py      # هلپر شورت‌کد ایموجی سفارشی
 │   └── cli.py         # دستور vasl
+├── CHANGELOG.md       # تاریخچهٔ نسخه‌ها
 ├── examples/          # ۵ مثال قابل اجرا
 ├── assets/            # بنر README
-└── tests/             # تست‌های آفلاین (بدون تماس با سرور)
+└── tests/             # تست‌های آفلاین + live/ (اختیاری، پیش‌فرض skip)
 ```
 
 </details>
@@ -718,7 +746,7 @@ vasl-sdk/
 <details>
 <summary><b>چرا POSTها ری‌ترای نمی‌شوند؟</b></summary>
 
-چون ارسال دوبارهٔ یک POST می‌تواند پیام، کامنت یا بن تکراری بسازد. ری‌ترای خودکار فقط روی متدهای idempotent و فقط برای ۴۲۹/۵xx انجام می‌شود.
+چون ارسال دوبارهٔ یک POST می‌تواند پیام، کامنت یا بن تکراری بسازد. متدهای idempotent روی ۴۰۸/۴۲۹/۵xx تکرار می‌شوند؛ POST فقط روی ۴۲۹ و هرگز روی ۵xx تکرار نمی‌شود.
 </details>
 
 <details>
