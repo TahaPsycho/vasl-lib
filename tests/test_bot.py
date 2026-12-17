@@ -1,10 +1,13 @@
+import base64
+import json
 import time
 
 import pytest
-from conftest import FakeClient, FakeRealtime
+from conftest import FakeClient, FakeRealtime, FakeResponse, FakeSession
 
 from vasl.bot import Message, VaslBot
 from vasl.errors import AuthenticationError, TransportError
+from vasl.session import SessionClient
 
 
 def make_bot(**kwargs):
@@ -899,3 +902,142 @@ def test_role_lookup_passes_the_sender_name_for_paged_member_search():
 
     assert calls == [1]
     assert client.role_queries == ["Ali"]
+
+
+# -- runtime token refresh and re-login -----------------------------------
+
+
+def _jwt(exp):
+    def encode(payload):
+        raw = json.dumps(payload, separators=(",", ":")).encode()
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+    return f"{encode({'alg': 'none'})}.{encode({'id': '42', 'exp': exp})}.sig"
+
+
+def test_refresh_token_logs_in_when_jwt_is_expired():
+    client = FakeClient(token=_jwt(time.time() - 10))
+    bot = VaslBot(
+        display_name="user",
+        password="pass",
+        client=client,
+        realtime=FakeRealtime(),
+        rooms=[],
+    )
+
+    assert bot.refresh_token() == "fresh-token"
+    assert client.logged_in is True
+
+
+def test_refresh_token_respects_margin_and_leaves_opaque_tokens_alone():
+    client = FakeClient(token=_jwt(time.time() + 90))
+    bot = VaslBot(
+        display_name="user",
+        password="pass",
+        client=client,
+        realtime=FakeRealtime(),
+        rooms=[],
+    )
+    assert bot.refresh_token() == client.token
+    assert client.logged_in is False
+
+    bot.token_refresh_margin = 120
+    assert bot.refresh_token() == "fresh-token"
+    assert client.logged_in is True
+
+    opaque = FakeClient(token="test-token")
+    bot.client = opaque
+    assert bot.refresh_token() == "test-token"
+    assert opaque.logged_in is False
+
+
+def test_refresh_token_without_credentials_is_a_no_op():
+    client = FakeClient(token=_jwt(time.time() - 10))
+    bot = VaslBot(client=client, realtime=FakeRealtime(), rooms=[])
+
+    assert bot.refresh_token() == client.token
+    assert client.logged_in is False
+
+
+def test_build_realtime_uses_token_provider(monkeypatch):
+    captured = {}
+
+    class DummyRealtime:
+        def __init__(self, token, **kwargs):
+            captured["token"] = token
+            captured.update(kwargs)
+
+    monkeypatch.setattr("vasl.bot.Realtime", DummyRealtime)
+    client = FakeClient(token=_jwt(time.time() - 10))
+    bot = VaslBot(
+        display_name="user",
+        password="pass",
+        client=client,
+        rooms=[],
+    )
+
+    bot._build_realtime()
+    assert captured["token_provider"]() == "fresh-token"
+
+
+def test_refresh_token_skips_a_second_login_for_the_same_stale_token():
+    client = FakeClient(token="fresh-token")
+    bot = VaslBot(
+        display_name="user",
+        password="pass",
+        client=client,
+        realtime=FakeRealtime(),
+        rooms=[],
+    )
+
+    assert bot.refresh_token(force=True, stale_token="old-token") == "fresh-token"
+    assert client.logged_in is False
+
+    assert bot.refresh_token(force=True, stale_token="fresh-token") == "fresh-token"
+    assert client.logged_in is True
+
+
+def test_transport_replays_a_rejected_request_after_bot_relogin():
+    session = FakeSession(
+        [
+            FakeResponse(200, {"ok": True, "user": {"userId": "42"}}),
+            FakeResponse(
+                401, {"error": {"code": "INVALID_TOKEN", "message": "expired"}}
+            ),
+            FakeResponse(200, {"token": "fresh-token", "user": {"userId": "42"}}),
+            FakeResponse(200, {"members": [{"userId": "7", "role": "admin"}]}),
+            FakeResponse(200, {"ok": True, "user": {"userId": "42"}}),
+        ]
+    )
+    client = SessionClient(
+        token="initial-token",
+        base_url="https://api.example/api",
+        session=session,
+    )
+    bot = VaslBot(
+        display_name="user",
+        password="pass",
+        client=client,
+        realtime=FakeRealtime(),
+        rooms=[],
+    )
+    assert client.transport.on_auth_error is None
+
+    bot.start(block=False)
+    assert client.transport.on_auth_error is not None
+    assert bot.room_role("r1", "7") == "admin"
+
+    search_calls = [c for c in session.calls if "/members/search" in c["url"]]
+    assert len(search_calls) == 2
+    assert search_calls[0]["headers"]["Authorization"] == "Bearer initial-token"
+    assert search_calls[1]["headers"]["Authorization"] == "Bearer fresh-token"
+    login_calls = [c for c in session.calls if c["url"].endswith("/auth/login")]
+    assert len(login_calls) == 1
+
+    bot.stop()
+    assert client.transport.on_auth_error is None
+
+    bot.realtime = FakeRealtime()
+    bot.start(block=False)
+    assert client.transport.on_auth_error is not None
+    bot.stop()

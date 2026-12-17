@@ -2,7 +2,7 @@ import pytest
 from conftest import FakeResponse, FakeSession
 
 from vasl.errors import AuthenticationError, ServerError
-from vasl.http import Transport
+from vasl.http import BearerAuth, Transport
 
 
 def test_get_retries_rate_limit_then_succeeds():
@@ -178,3 +178,158 @@ def test_signed_absolute_url_signature_covers_its_own_path():
     )
     expected = "v1=" + hmac.new(b"secret", base.encode(), hashlib.sha256).hexdigest()
     assert headers["X-Vasl-Signature"] == expected
+
+
+# -- network resilience: 429 replay, jitter, pacing, logs and auth refresh ---
+
+
+def test_post_is_retried_once_on_rate_limit():
+    session = FakeSession(
+        [
+            FakeResponse(
+                429,
+                {"error": {"code": "rate_limit_exceeded", "message": "slow"}},
+                headers={"Retry-After": "0"},
+            ),
+            FakeResponse(200, {"ok": True}),
+        ]
+    )
+    transport = Transport(
+        "https://api.example/api", session=session, retries=1, backoff=0
+    )
+
+    assert transport.post("/messages", json_body={"content": "hi"}) == {"ok": True}
+    assert len(session.calls) == 2
+    assert session.calls[0]["method"] == "POST"
+
+
+def test_post_is_not_retried_on_service_unavailable():
+    session = FakeSession(
+        [FakeResponse(503, {"error": {"code": "unavailable", "message": "later"}})]
+    )
+    transport = Transport(
+        "https://api.example/api", session=session, retries=3, backoff=0
+    )
+
+    with pytest.raises(ServerError):
+        transport.post("/messages", json_body={"content": "hi"})
+
+    assert len(session.calls) == 1
+
+
+def test_backoff_adds_jitter_and_retry_after_does_not(monkeypatch):
+    delays = []
+    monkeypatch.setattr("vasl.http.time.sleep", lambda seconds: delays.append(seconds))
+    monkeypatch.setattr("vasl.http.random.uniform", lambda low, high: high / 2)
+    session = FakeSession(
+        [
+            FakeResponse(500, {"error": {"message": "boom"}}),
+            FakeResponse(500, {"error": {"message": "boom"}}),
+            FakeResponse(200, {"ok": True}),
+        ]
+    )
+    transport = Transport(
+        "https://api.example/api",
+        session=session,
+        retries=2,
+        backoff=1.0,
+        jitter=0.5,
+    )
+
+    assert transport.get("/ping") == {"ok": True}
+    # 1 + 25% and 2 + 25% of the exponential delay (uniform returns high/2).
+    assert delays == [1.25, 2.5]
+
+    calls = []
+    monkeypatch.setattr(
+        "vasl.http.random.uniform", lambda low, high: calls.append(1) or 0
+    )
+    session = FakeSession(
+        [
+            FakeResponse(429, {}, headers={"Retry-After": "1"}),
+            FakeResponse(200, {"ok": True}),
+        ]
+    )
+    transport = Transport(
+        "https://api.example/api", session=session, retries=1, backoff=1.0
+    )
+
+    assert transport.get("/ping") == {"ok": True}
+    assert calls == [], "Retry-After must be honoured without jitter"
+
+
+def test_min_interval_paces_requests_and_skips_the_first_wait(monkeypatch):
+    clock = {"now": 100.0}
+    sleeps = []
+
+    def monotonic():
+        return clock["now"]
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        clock["now"] += seconds
+
+    monkeypatch.setattr("vasl.http.time.monotonic", monotonic)
+    monkeypatch.setattr("vasl.http.time.sleep", sleep)
+    session = FakeSession([FakeResponse(200, {"ok": 1}), FakeResponse(200, {"ok": 2})])
+    transport = Transport("https://api.example/api", session=session, min_interval=0.5)
+
+    assert transport.get("/one") == {"ok": 1}
+    assert sleeps == [], "the first request should not wait"
+    assert transport.get("/two") == {"ok": 2}
+    assert sleeps == [0.5]
+
+
+def test_structured_log_includes_request_id_and_no_token():
+    events = []
+    session = FakeSession(
+        [FakeResponse(200, {"ok": True}, headers={"X-Request-Id": "req-abc-123"})]
+    )
+    transport = Transport(
+        "https://api.example/api",
+        auth=BearerAuth("very-secret-token"),
+        session=session,
+        log=events.append,
+    )
+
+    assert transport.get("/ping") == {"ok": True}
+    event = events[-1]
+    assert event["event"] == "http_response"
+    assert event["method"] == "GET"
+    assert event["path"] == "/ping"
+    assert event["status"] == 200
+    assert event["attempt"] == 1
+    assert event["request_id"] == "req-abc-123"
+    assert isinstance(event["duration_ms"], int)
+    assert "very-secret-token" not in repr(events)
+
+
+def test_auth_error_hook_refreshes_and_replays_once():
+    auth = BearerAuth("old-token")
+    refreshes = []
+
+    def refresh(stale_token):
+        refreshes.append(stale_token)
+        auth.token = "new-token"
+        return True
+
+    session = FakeSession(
+        [
+            FakeResponse(
+                401, {"error": {"code": "INVALID_TOKEN", "message": "expired"}}
+            ),
+            FakeResponse(200, {"ok": True}),
+        ]
+    )
+    transport = Transport(
+        "https://api.example/api",
+        auth=auth,
+        session=session,
+        retries=0,
+        on_auth_error=refresh,
+    )
+
+    assert transport.get("/me") == {"ok": True}
+    assert refreshes == ["old-token"]
+    assert session.calls[0]["headers"]["Authorization"] == "Bearer old-token"
+    assert session.calls[1]["headers"]["Authorization"] == "Bearer new-token"

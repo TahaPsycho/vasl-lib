@@ -23,7 +23,7 @@ Rate limits by level: 60/min (L1), 300/min (L2), 1200/min (L3), 6000/min (L4).
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, Iterable, Iterator, List, Optional
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional
 
 from .config import DEV_API_BASE
 from .errors import AuthenticationError
@@ -492,6 +492,9 @@ class DevClient:
         session: Any = None,
         user_agent: Optional[str] = None,
         transport: Optional[Transport] = None,
+        min_interval: float = 0.0,
+        jitter: float = 0.25,
+        log: Optional[Callable[[Dict[str, Any]], Any]] = None,
     ) -> None:
         self.api_key = (api_key or os.environ.get("VASL_API_KEY") or "").strip() or None
         self.signed = bool(signed)
@@ -509,6 +512,9 @@ class DevClient:
                 retries=retries,
                 session=session,
                 require_auth=self._require_key,
+                min_interval=min_interval,
+                jitter=jitter,
+                log=log,
             )
             if user_agent:
                 kwargs["user_agent"] = user_agent

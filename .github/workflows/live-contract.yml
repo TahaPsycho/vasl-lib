@@ -1,0 +1,32 @@
+name: Live contract smoke tests
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: live contract (read-only)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Live contract tests
+        env:
+          VASL_LIVE_TESTS: "1"
+          VASL_LIVE_API_KEY: ${{ secrets.VASL_LIVE_API_KEY }}
+          VASL_LIVE_TOKEN: ${{ secrets.VASL_LIVE_TOKEN }}
+        run: python -m pytest -m live

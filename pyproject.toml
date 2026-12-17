@@ -40,6 +40,9 @@ vasl = ["py.typed"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+    "live: opt-in read-only contract tests against the live API (set VASL_LIVE_TESTS=1)",
+]
 
 [tool.ruff]
 target-version = "py39"

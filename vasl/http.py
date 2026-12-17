@@ -11,24 +11,32 @@ token or HMAC-signed API key), retries safe requests with backoff, honours
 from __future__ import annotations
 
 import json
+import random
+import threading
 import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 from urllib.parse import urlsplit
 
 import requests
 
 from .config import USER_AGENT
-from .errors import APIError, TransportError, error_from_response
+from .errors import (
+    APIError,
+    AuthenticationError,
+    TransportError,
+    error_from_response,
+)
 from .signing import canonical_query, path_with_query, sign_headers, split_key
 
 _UNSET = object()
 # PUT and DELETE are idempotent by definition: replaying an ``unlike``,
-# ``edit_message`` or ``delete_message`` hits the same end state, so a 429 or
-# a transient 5xx is safe to retry (POST never is).
+# ``edit_message`` or ``delete_message`` hits the same end state, so a 5xx is
+# safe to retry. POST is only replayed on 429 (the server rejected it before
+# processing) and never on 5xx, where a message or ban could be duplicated.
 _IDEMPOTENT = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "DELETE"})
-_RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
+_RETRY_STATUS = frozenset({408, 429, 500, 502, 503, 504})
 
 __all__ = ["BearerAuth", "SignedAuth", "Transport", "put_object"]
 
@@ -77,6 +85,10 @@ class Transport:
         session: Any = None,
         user_agent: str = USER_AGENT,
         require_auth: Any = None,
+        on_auth_error: Any = None,
+        min_interval: float = 0.0,
+        jitter: float = 0.25,
+        log: Optional[Callable[[Dict[str, Any]], Any]] = None,
     ) -> None:
         self.base_url = (base_url or "").rstrip("/")
         # Signed requests cover the on-the-wire path, including the base's
@@ -91,6 +103,15 @@ class Transport:
         # Optional callable run before every authenticated request so a missing
         # token fails locally instead of as a server-side 401.
         self.require_auth = require_auth
+        # Optional callback run once after an expired-session/401 rejection.
+        # It receives the rejected bearer token (or None) and returns truthy
+        # when the request should be replayed with the refreshed credentials.
+        self.on_auth_error = on_auth_error
+        self.min_interval = max(0.0, float(min_interval))
+        self.jitter = min(1.0, max(0.0, float(jitter)))
+        self.log = log
+        self._rate_lock = threading.Lock()
+        self._next_request_at = 0.0
         self._session = session if session is not None else requests.Session()
 
     # -- lifecycle ---------------------------------------------------------
@@ -148,6 +169,78 @@ class Transport:
             self.auth.apply(headers, method, path_query, body)
         return headers
 
+    # -- pacing, logging and retries --------------------------------------
+
+    def _throttle(self) -> None:
+        """Reserve the next request slot when client-side pacing is enabled."""
+
+        if self.min_interval <= 0:
+            return
+        with self._rate_lock:
+            now = time.monotonic()
+            scheduled = max(now, self._next_request_at)
+            self._next_request_at = scheduled + self.min_interval
+        wait = scheduled - now
+        if wait > 0:
+            time.sleep(wait)
+
+    def _defer(self, delay: float) -> None:
+        if delay <= 0:
+            return
+        with self._rate_lock:
+            target = time.monotonic() + delay
+            if target > self._next_request_at:
+                self._next_request_at = target
+
+    @staticmethod
+    def _backoff_delay(base: float, attempt: int, jitter: float) -> float:
+        delay = max(0.0, base) * (2**attempt)
+        if delay and jitter > 0:
+            delay += random.uniform(0.0, delay * jitter)
+        return delay
+
+    def _emit_log(self, event: str, **fields: Any) -> None:
+        if self.log is None:
+            return
+        record: Dict[str, Any] = {"event": event, **fields}
+        try:
+            self.log(record)
+        except Exception:  # pragma: no cover - logging must never break a call
+            pass
+
+    @staticmethod
+    def _request_id(response: Any) -> Optional[str]:
+        headers = getattr(response, "headers", {}) or {}
+        try:
+            items = headers.items()
+        except AttributeError:  # pragma: no cover - exotic mapping
+            return None
+        for key, value in items:
+            if str(key).lower() in ("x-request-id", "request-id", "x-correlation-id"):
+                if value:
+                    return str(value)
+        return None
+
+    @staticmethod
+    def _bearer_token(headers: Dict[str, str]) -> Optional[str]:
+        value = headers.get("Authorization", "")
+        return value[7:] if value.startswith("Bearer ") else None
+
+    def _try_refresh_auth(self, stale_token: Optional[str]) -> bool:
+        if self.on_auth_error is None:
+            return False
+        try:
+            return bool(self.on_auth_error(stale_token))
+        except Exception as exc:
+            self._emit_log("http_auth_refresh_failed", error=type(exc).__name__)
+            return False
+
+    @staticmethod
+    def _close_response(response: Any) -> None:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
+
     # -- public API --------------------------------------------------------
 
     def request(
@@ -191,18 +284,21 @@ class Transport:
 
         attempts = (self.retries if retries is None else max(0, int(retries))) + 1
         idempotent = method in _IDEMPOTENT or retry_unsafe
-        last_error: Optional[BaseException] = None
-        response: Optional[requests.Response] = None
+        attempt = 0
+        auth_retried = False
 
-        for attempt in range(attempts):
+        while True:
+            self._throttle()
             request_headers = self._headers(
                 method, sign_path, body or b"", headers, auth
             )
+            stale_token = self._bearer_token(request_headers) if auth else None
             if json_body is not _UNSET and files is None:
                 request_headers.setdefault("Content-Type", "application/json")
             # With files, ``body`` is None but form fields still travel in
             # ``data`` (requests builds the multipart envelope and header).
             request_data = body if files is None else data
+            started = time.monotonic()
             try:
                 response = self._session.request(
                     method,
@@ -215,36 +311,108 @@ class Transport:
                     allow_redirects=True,
                 )
             except requests.RequestException as exc:
-                last_error = exc
+                duration_ms = int((time.monotonic() - started) * 1000)
                 if attempt + 1 < attempts and idempotent:
-                    time.sleep(self.backoff * (2**attempt))
+                    delay = self._backoff_delay(self.backoff, attempt, self.jitter)
+                    self._defer(delay)
+                    self._emit_log(
+                        "http_retry",
+                        method=method,
+                        path=path,
+                        attempt=attempt + 1,
+                        error=type(exc).__name__,
+                        retry_in=delay,
+                        duration_ms=duration_ms,
+                    )
+                    time.sleep(delay)
+                    attempt += 1
                     continue
+                self._emit_log(
+                    "http_error",
+                    method=method,
+                    path=path,
+                    attempt=attempt + 1,
+                    error=type(exc).__name__,
+                    status=None,
+                    duration_ms=duration_ms,
+                )
                 raise TransportError(
                     f"{type(exc).__name__}: {exc}", status=None
                 ) from exc
 
             status = int(getattr(response, "status_code", 0) or 0)
-            if status < 400 or not idempotent or attempt + 1 >= attempts:
-                break
+            request_id = self._request_id(response)
+            duration_ms = int((time.monotonic() - started) * 1000)
+            if status < 400:
+                self._emit_log(
+                    "http_response",
+                    method=method,
+                    path=path,
+                    attempt=attempt + 1,
+                    status=status,
+                    duration_ms=duration_ms,
+                    request_id=request_id,
+                )
+                return response
 
-            if status in _RETRY_STATUS:
-                close = getattr(response, "close", None)
-                if callable(close):
-                    close()
-                time.sleep(self._retry_delay(response, attempt))
-                continue
-            break
-
-        if response is None:  # pragma: no cover - only if attempts == 0
-            raise TransportError(str(last_error or "request failed"))
-
-        if response.status_code >= 400:
             error = error_from_response(response)
-            close = getattr(response, "close", None)
-            if callable(close):
-                close()
+            request_id = error.request_id or request_id
+            if (
+                auth
+                and not auth_retried
+                and isinstance(error, AuthenticationError)
+                and self.on_auth_error is not None
+            ):
+                self._close_response(response)
+                if self._try_refresh_auth(stale_token):
+                    auth_retried = True
+                    self._emit_log(
+                        "http_auth_retry",
+                        method=method,
+                        path=path,
+                        attempt=attempt + 1,
+                        status=status,
+                        code=error.code,
+                        request_id=request_id,
+                        duration_ms=duration_ms,
+                    )
+                    continue
+
+            if (
+                status in _RETRY_STATUS
+                and (idempotent or status == 429)
+                and attempt + 1 < attempts
+            ):
+                delay = self._retry_delay(response, attempt)
+                self._defer(delay)
+                self._emit_log(
+                    "http_retry",
+                    method=method,
+                    path=path,
+                    attempt=attempt + 1,
+                    status=status,
+                    code=error.code,
+                    request_id=request_id,
+                    retry_in=delay,
+                    duration_ms=duration_ms,
+                )
+                self._close_response(response)
+                time.sleep(delay)
+                attempt += 1
+                continue
+
+            self._emit_log(
+                "http_error",
+                method=method,
+                path=path,
+                attempt=attempt + 1,
+                status=status,
+                code=error.code,
+                request_id=request_id,
+                duration_ms=duration_ms,
+            )
+            self._close_response(response)
             raise error
-        return response
 
     def _retry_delay(self, response: requests.Response, attempt: int) -> float:
         headers = getattr(response, "headers", {}) or {}
@@ -269,7 +437,7 @@ class Transport:
                     delay = None
             if delay is not None:
                 return max(0.0, min(delay, self.max_retry_after))
-        return self.backoff * (2**attempt)
+        return self._backoff_delay(self.backoff, attempt, self.jitter)
 
     def request_json(
         self,

@@ -17,9 +17,9 @@ Example::
     bot.run()
 
 What the framework handles for you: re-login when a stored token is rejected at
-startup, room membership before subscribing, re-subscribing after every
-reconnect, ignoring its own messages, per-room send throttling, command
-cooldowns and exception isolation for handlers.
+startup or expires while running, room membership before subscribing,
+re-subscribing after every reconnect, ignoring its own messages, per-room send
+throttling, command cooldowns and exception isolation for handlers.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ from .errors import (
 from .moderation import is_admin_role, is_owner_role
 from .realtime import Realtime
 from .session import SessionClient
-from .utils import data_of, normalize_digits
+from .utils import data_of, jwt_claims, normalize_digits
 
 __all__ = ["VaslBot", "Message", "Context", "Command"]
 
@@ -291,6 +291,8 @@ class VaslBot:
         logger: Optional[Logger] = None,
         captcha_workers: int = 1,
         role_cache_ttl: float = 60.0,
+        token_refresh_margin: float = 60.0,
+        min_interval: float = 0.0,
     ) -> None:
         if not prefix:
             raise ValueError("prefix cannot be empty")
@@ -314,9 +316,17 @@ class VaslBot:
 
         self.display_name = display_name
         self.password = password
+        self.token_refresh_margin = max(0.0, float(token_refresh_margin))
         self.client = client or SessionClient(
-            token=token, captcha_workers=captcha_workers
+            token=token,
+            captcha_workers=captcha_workers,
+            min_interval=min_interval,
         )
+        # If the REST transport rejects a token mid-run, re-login and replay
+        # the request once (handlers using ctx.client benefit too).
+        self._auth_lock = threading.Lock()
+        self._auth_hook: Any = None
+        self._auth_hook_transport: Any = None
         self.realtime = realtime
         self._bound_realtime: Any = None
         self.user_id: Optional[str] = self.client.user_id
@@ -515,6 +525,10 @@ class VaslBot:
             raise AuthenticationError(
                 "no usable credentials: pass token=, or display_name= and password="
             )
+        self._password_login()
+        self.log(f"[auth] logged in as {self.display_name} (user_id={self.user_id})")
+
+    def _password_login(self) -> Optional[str]:
         payload = self.client.login(
             self.display_name,
             self.password,
@@ -528,15 +542,90 @@ class VaslBot:
                 or data.get("userId")
                 or user.get("userId")
                 or user.get("id")
+                or self.user_id
             )
-        self.log(f"[auth] logged in as {self.display_name} (user_id={self.user_id})")
+        return self.client.token
+
+    def _bind_auth_hook(self) -> None:
+        if self._auth_hook_transport is not None:
+            return
+        transport = getattr(self.client, "transport", None)
+        if transport is None or not hasattr(transport, "on_auth_error"):
+            return
+        if getattr(transport, "on_auth_error", None) is not None:
+            return
+        self._auth_hook = self._refresh_after_auth_error
+        transport.on_auth_error = self._auth_hook
+        self._auth_hook_transport = transport
+
+    def _token_needs_refresh(self, token: str) -> bool:
+        """Whether a JWT's ``exp`` claim is inside the refresh margin."""
+
+        claims = jwt_claims(token)
+        exp = claims.get("exp")
+        if exp is None:
+            return False
+        try:
+            expiry = float(exp)
+        except (TypeError, ValueError):
+            return False
+        return expiry <= time.time() + self.token_refresh_margin
+
+    def refresh_token(
+        self, *, force: bool = False, stale_token: Optional[str] = None
+    ) -> Optional[str]:
+        """Return a usable token, re-logging in with credentials when needed.
+
+        Called by the realtime ``token_provider`` before every (re)connect and
+        after an authenticated REST request is rejected. A lock makes
+        concurrent callers share one password login. If ``stale_token`` (the
+        token one request used) is no longer current, another caller already
+        refreshed it. Tokens without an ``exp`` claim are left alone unless
+        ``force=True`` is passed.
+        """
+
+        with self._auth_lock:
+            token = self.client.token
+            if token and stale_token is not None and token != stale_token:
+                return token
+            if token and not force and not self._token_needs_refresh(token):
+                return token
+            if not (self.display_name and self.password):
+                return token
+            fresh = self._password_login()
+            self.log("[auth] session refreshed")
+            return fresh or token
+
+    def _refresh_after_auth_error(self, stale_token: Optional[str] = None) -> bool:
+        """Re-login after a rejected request; True when a token is available."""
+
+        if not (self.display_name and self.password):
+            return False
+        try:
+            token = self.refresh_token(force=True, stale_token=stale_token)
+        except Exception as exc:
+            self.log(f"[auth] re-login failed: {exc}")
+            return False
+        if not token:
+            self.log("[auth] re-login produced no token")
+            return False
+        return True
+
+    def _provide_token(self) -> str:
+        """Realtime ``token_provider``: keep the handshake JWT fresh."""
+
+        try:
+            return self.refresh_token() or ""
+        except Exception as exc:
+            self.log(f"[auth] token refresh failed: {exc}")
+            return self.client.token or ""
 
     def _build_realtime(self) -> Any:
         return Realtime(
             self.client.token or "",
-            # A re-login replaces ``client.token``; the provider makes the
-            # next reconnect present the fresh JWT automatically.
-            token_provider=lambda: self.client.token or "",
+            # A re-login replaces ``client.token``; the provider refreshes an
+            # expiring JWT before each handshake/reconnect and returns it.
+            token_provider=self._provide_token,
             url=self.socket_url,
             send_gap=self.send_gap,
             logger=self.log,
@@ -683,6 +772,7 @@ class VaslBot:
         self._ensure_auth()
         if not self.client.token:
             raise AuthenticationError("authentication produced no token")
+        self._bind_auth_hook()
 
         if self.realtime is None:
             self.realtime = self._build_realtime()
@@ -741,6 +831,17 @@ class VaslBot:
         # changed; a stale role must not survive the boundary.
         with self._role_lock:
             self._roles.clear()
+        if self._auth_hook_transport is not None:
+            try:
+                if (
+                    getattr(self._auth_hook_transport, "on_auth_error", None)
+                    is self._auth_hook
+                ):
+                    self._auth_hook_transport.on_auth_error = None
+            except Exception:  # pragma: no cover - defensive
+                pass
+            self._auth_hook_transport = None
+            self._auth_hook = None
 
     def __enter__(self) -> "VaslBot":
         return self

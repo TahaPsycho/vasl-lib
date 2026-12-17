@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import io
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import urlencode, urlsplit
 
 import requests
@@ -83,6 +83,9 @@ class SessionClient(
         session: Any = None,
         transport: Optional[Transport] = None,
         captcha_workers: int = 1,
+        min_interval: float = 0.0,
+        jitter: float = 0.25,
+        log: Optional[Callable[[Dict[str, Any]], Any]] = None,
     ) -> None:
         self.base_url = (base_url or SESSION_API_BASE).rstrip("/")
         self.cdn_base = (cdn_base or CDN_BASE).rstrip("/")
@@ -98,6 +101,9 @@ class SessionClient(
                 retries=retries,
                 session=session,
                 require_auth=self._require_token,
+                min_interval=min_interval,
+                jitter=jitter,
+                log=log,
             )
         self.transport = transport
         self._raw_session = session
