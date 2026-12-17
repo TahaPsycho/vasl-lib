@@ -13,7 +13,7 @@
   <a href="#نصب"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/releases"><img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8B5CF6?style=flat-square"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI passing" src="https://img.shields.io/badge/CI-passing-2EA043?style=flat-square&logo=githubactions&logoColor=white"></a>
-  <a href="#تست-و-توسعه"><img alt="270 tests passing" src="https://img.shields.io/badge/tests-270%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
+  <a href="#تست-و-توسعه"><img alt="279 tests passing" src="https://img.shields.io/badge/tests-279%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#تست-و-توسعه"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square"></a>
@@ -29,7 +29,7 @@
 </p>
 
 <div align="center">
-  <sub><b>۲۷۰</b> تست آفلاین · <b>۳۵۸</b> متد · <b>۲</b> سطح API · <b>۱</b> وابستگی اجباری · <b>۰</b> اعتبارنامه برای تست</sub>
+  <sub><b>۲۷۹</b> تست آفلاین · <b>۳۵۸</b> متد · <b>۲</b> سطح API · <b>۱</b> وابستگی اجباری · <b>۰</b> اعتبارنامه برای تست</sub>
 </div>
 
 ```python
@@ -263,6 +263,15 @@ print(client.vpoints_balance())
 ```
 
 سایر متدهای کاربردی: `auth_session()`، `sessions()`، `revoke_session()`، `change_password()`، `user_by_mention()`، `file()`، `share_link()`، `delete_file()`، `liked_files()`، `notifications()`.
+
+ایموجی‌های سفارشی مثل `:cats_y:` و `:cats_cutecat:` در متن پیام، ری‌اکشن و ایموجی پروفایل با شورت‌کد نوشته می‌شوند. تابع `emoji()` شورت‌کد را می‌سازد:
+
+```python
+from vasl import emoji
+
+client.send_message("room_id", f"سلام {emoji('cats_cutecat')}")
+client.set_profile_emoji(emoji("cats_y"))
+```
 
 `change_password` رمز جدید را اول می‌گیرد و رمز فعلی اختیاری است:
 
@@ -631,7 +640,7 @@ ruff check .
 ruff format --check .
 ```
 
-**۲۷۰ تست، کاملاً آفلاین:** امضای HMAC با وکتورهای مستند، کپچا با هش‌های محلی، کلاینت‌ها با `FakeSession`، ربات با سوکت جعلی و مسیر realtime بدون وابستگی اختیاری. هیچ اعتبارنامه‌ای لازم نیست و هیچ درخواستی به سرور زده نمی‌شود.
+**۲۷۹ تست، کاملاً آفلاین:** امضای HMAC با وکتورهای مستند، کپچا با هش‌های محلی، کلاینت‌ها با `FakeSession`، ربات با سوکت جعلی و مسیر realtime بدون وابستگی اختیاری. هیچ اعتبارنامه‌ای لازم نیست و هیچ درخواستی به سرور زده نمی‌شود.
 
 ---
 

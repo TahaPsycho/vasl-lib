@@ -34,6 +34,7 @@ from .config import (
     __version__,
 )
 from .devapi import DevClient
+from .emojis import emoji
 from .errors import (
     APIError,
     AuthenticationError,
@@ -113,6 +114,7 @@ __all__ = [
     "solve_captcha",
     "canonical_query",
     "sign_headers",
+    "emoji",
     # errors
     "VaslError",
     "TransportError",

@@ -13,7 +13,7 @@
   <a href="#install"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/releases"><img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8B5CF6?style=flat-square"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI passing" src="https://img.shields.io/badge/CI-passing-2EA043?style=flat-square&logo=githubactions&logoColor=white"></a>
-  <a href="#tests-and-development"><img alt="270 tests passing" src="https://img.shields.io/badge/tests-270%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
+  <a href="#tests-and-development"><img alt="279 tests passing" src="https://img.shields.io/badge/tests-279%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#tests-and-development"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square"></a>
@@ -29,7 +29,7 @@
 </p>
 
 <div align="center">
-  <sub><b>270</b> offline tests · <b>358</b> methods · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
+  <sub><b>279</b> offline tests · <b>358</b> methods · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
 </div>
 
 ```python
@@ -263,6 +263,15 @@ print(client.vpoints_balance())
 ```
 
 Other useful methods: `auth_session()`, `sessions()`, `revoke_session()`, `change_password()`, `user_by_mention()`, `file()`, `share_link()`, `delete_file()`, `liked_files()`, `notifications()`.
+
+Custom emojis such as `:cats_y:` and `:cats_cutecat:` use shortcodes in message text, reactions and the profile emoji field. `emoji()` builds a shortcode:
+
+```python
+from vasl import emoji
+
+client.send_message("room_id", f"hello {emoji('cats_cutecat')}")
+client.set_profile_emoji(emoji("cats_y"))
+```
 
 `change_password` takes the new password first; the current password is optional:
 
@@ -613,7 +622,7 @@ ruff check .
 ruff format --check .
 ```
 
-**270 tests, fully offline:** HMAC signing against fixed test vectors, captcha hashing locally, clients through `FakeSession`, the bot through a fake socket, and the realtime path without the optional dependency. No credentials are required and no request reaches the network.
+**279 tests, fully offline:** HMAC signing against fixed test vectors, captcha hashing locally, clients through `FakeSession`, the bot through a fake socket, and the realtime path without the optional dependency. No credentials are required and no request reaches the network.
 
 ---
 
