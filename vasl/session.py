@@ -335,7 +335,13 @@ class SessionClient(
         headers = {"User-Agent": "vasl-sdk"}
         if self.token and self._is_api_origin(url):
             headers["Authorization"] = f"Bearer {self.token}"
-        sender = self._raw_session if self._raw_session is not None else requests
+        sender = self._raw_session
+        if sender is None:
+            candidate = getattr(self.transport, "session", None)
+            if candidate is not None and callable(getattr(candidate, "get", None)):
+                sender = candidate
+        if sender is None:
+            sender = requests
         response = None
         try:
             response = sender.get(url, headers=headers, stream=True, timeout=timeout)
@@ -382,11 +388,13 @@ class SessionClient(
 
     def _is_api_origin(self, url: str) -> bool:
         try:
-            api_host = urlsplit(self.base_url).netloc.lower()
-            target_host = urlsplit(url).netloc.lower()
+            api = urlsplit(self.base_url)
+            target = urlsplit(url)
         except ValueError:
             return False
-        return bool(api_host) and api_host == target_host
+        api_origin = (api.scheme.lower(), api.netloc.lower())
+        target_origin = (target.scheme.lower(), target.netloc.lower())
+        return bool(api_origin[0] and api_origin[1]) and api_origin == target_origin
 
     # -- chat --------------------------------------------------------------
 

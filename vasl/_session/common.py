@@ -65,7 +65,15 @@ def _form_fields(fields: Any) -> Dict[str, str]:
 def _ids(values: Any) -> List[str]:
     """Normalise one id or an iterable of ids into a de-duplicated list."""
 
-    if isinstance(values, (str, bytes)):
+    if values is None:
+        return []
+    if isinstance(values, (str, bytes)) or not hasattr(values, "__iter__"):
         values = [values]
-    cleaned = [str(value).strip() for value in (values or []) if str(value).strip()]
+    cleaned: List[str] = []
+    for value in values:
+        if value is None:
+            continue
+        text = str(value).strip()
+        if text:
+            cleaned.append(text)
     return list(dict.fromkeys(cleaned))

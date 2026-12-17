@@ -12,6 +12,7 @@ from ..moderation import (
 )
 from ..signing import quote_segment
 from ..utils import clean_params, data_of, extract_items
+from .common import _ids
 
 
 class RoomAdminMixin:
@@ -281,10 +282,7 @@ class RoomAdminMixin:
     def batch_delete_messages(self, room_id: str, message_ids: Any) -> Any:
         """Delete many messages in one request (the id list travels in the body)."""
 
-        if isinstance(message_ids, str):
-            message_ids = [message_ids]
-        ids = [str(item).strip() for item in (message_ids or []) if str(item).strip()]
-        ids = list(dict.fromkeys(ids))
+        ids = _ids(message_ids)
         if not ids:
             raise ValueError("message_ids cannot be empty")
         return self.transport.request_json(

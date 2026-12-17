@@ -141,8 +141,12 @@ def solve_payload(payload: Any, *, workers: int = 1) -> Tuple[str, List[int]]:
         raise ValueError("captcha challenge response is missing token/challenge")
 
     pairs = challenge_pairs(challenge, str(token))
-    if workers and workers > 1 and len(pairs) > 1:
-        solutions = _solve_pairs(pairs, min(int(workers), 16))
+    try:
+        worker_count = int(workers or 1)
+    except (TypeError, ValueError):
+        worker_count = 1
+    if worker_count > 1 and len(pairs) > 1:
+        solutions = _solve_pairs(pairs, min(worker_count, 16))
     else:
         solutions = [solve_nonce(salt, target) for salt, target in pairs]
     return str(token), solutions
@@ -168,18 +172,29 @@ def solve_captcha(
         last_error: Optional[Exception] = None
         for path in ("/challenge", "/challenges"):
             try:
-                payload = http.post(path, json_body={})
-                break
+                candidate = http.post(path, json_body={})
             except VaslError as exc:
                 last_error = exc
                 continue
+            if isinstance(candidate, dict):
+                payload = candidate
+                break
+            last_error = ValueError(f"captcha challenge at {path} was not an object")
         if payload is None:
             raise CaptchaError(f"captcha challenge failed: {last_error}")
 
-        token, solutions = solve_payload(payload, workers=workers)
-        redeemed = http.post(
-            "/redeem", json_body={"token": token, "solutions": solutions}
-        )
+        try:
+            token, solutions = solve_payload(payload, workers=workers)
+        except CaptchaError:
+            raise
+        except (ValueError, TypeError, KeyError) as exc:
+            raise CaptchaError(f"captcha challenge malformed: {exc}") from exc
+        try:
+            redeemed = http.post(
+                "/redeem", json_body={"token": token, "solutions": solutions}
+            )
+        except VaslError as exc:
+            raise CaptchaError(f"captcha redeem failed: {exc}") from exc
         if not isinstance(redeemed, dict) or not redeemed.get("success"):
             raise CaptchaError(f"captcha redeem rejected: {redeemed!r}")
         cap_token = redeemed.get("token") or token

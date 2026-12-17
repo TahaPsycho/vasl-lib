@@ -318,6 +318,7 @@ class VaslBot:
             token=token, captcha_workers=captcha_workers
         )
         self.realtime = realtime
+        self._bound_realtime: Any = None
         self.user_id: Optional[str] = self.client.user_id
         self._ready = False
         self._running = False
@@ -369,6 +370,11 @@ class VaslBot:
             owner_only=owner_only,
             deny_message=deny_message,
         )
+        previous = self._commands.get(command.name)
+        if previous is not None:
+            for alias in previous.aliases:
+                if self._aliases.get(alias) == command.name:
+                    self._aliases.pop(alias, None)
         self._commands[command.name] = command
         for alias in command.aliases:
             self._aliases[alias] = command.name
@@ -490,10 +496,13 @@ class VaslBot:
             try:
                 info = data_of(self._probe_auth_session())
                 payload = info if isinstance(info, dict) else {}
+                user = payload.get("user")
+                user = user if isinstance(user, dict) else {}
                 self.user_id = (
                     self.client.user_id
                     or payload.get("userId")
-                    or (payload.get("user") or {}).get("userId")
+                    or user.get("userId")
+                    or user.get("id")
                 )
                 self.log(f"[auth] token ok (user_id={self.user_id})")
                 return
@@ -632,6 +641,7 @@ class VaslBot:
             return None
         value = str(role).strip().lower() if role else None
         if value and ttl > 0:
+            now = time.monotonic()
             with self._role_lock:
                 if len(self._roles) >= 256 and key not in self._roles:
                     cutoff = now - ttl
@@ -678,13 +688,15 @@ class VaslBot:
             self.realtime = self._build_realtime()
 
         self._resolve_rooms()
-        self.realtime.on("new-message")(self._handle_socket_message)
-        for event, handlers in self._event_handlers.items():
-            for handler in handlers:
-                self.realtime.on(event)(handler)
-        on_ready = getattr(self.realtime, "on_ready", None)
-        if callable(on_ready):
-            on_ready()(self._handle_ready)
+        if self.realtime is not self._bound_realtime:
+            self.realtime.on("new-message")(self._handle_socket_message)
+            for event, handlers in self._event_handlers.items():
+                for handler in handlers:
+                    self.realtime.on(event)(handler)
+            on_ready = getattr(self.realtime, "on_ready", None)
+            if callable(on_ready):
+                on_ready()(self._handle_ready)
+            self._bound_realtime = self.realtime
 
         for room_id in self.rooms:
             self._ensure_membership(room_id)
@@ -722,6 +734,7 @@ class VaslBot:
         # socket.io shutdown is terminal: start() always builds a fresh
         # connection, so a later restart cannot reuse a dead client.
         self.realtime = None
+        self._bound_realtime = None
         self._running = False
         self._ready = False
         # A restart may be a different account or a room whose admins
@@ -890,12 +903,20 @@ class VaslBot:
 
         if not isinstance(ack, dict):
             return None
-        for container in (ack.get("data"), ack.get("message"), ack):
-            if isinstance(container, dict):
-                for key in ("_id", "id", "messageId"):
-                    value = container.get(key)
-                    if value:
-                        return str(value)
+        containers: List[Any] = [ack]
+        for key in ("data", "message", "result"):
+            value = ack.get(key)
+            if isinstance(value, dict):
+                containers.append(value)
+                for nested_key in ("data", "message", "result"):
+                    nested = value.get(nested_key)
+                    if isinstance(nested, dict):
+                        containers.append(nested)
+        for container in containers:
+            for key in ("_id", "id", "messageId"):
+                value = container.get(key)
+                if value:
+                    return str(value)
         return None
 
     def schedule_delete(self, message_id: str, ttl: float) -> Optional[threading.Timer]:

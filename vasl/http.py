@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Dict, Optional
 from urllib.parse import urlsplit
 
@@ -226,6 +228,9 @@ class Transport:
                 break
 
             if status in _RETRY_STATUS:
+                close = getattr(response, "close", None)
+                if callable(close):
+                    close()
                 time.sleep(self._retry_delay(response, attempt))
                 continue
             break
@@ -242,12 +247,26 @@ class Transport:
         return response
 
     def _retry_delay(self, response: requests.Response, attempt: int) -> float:
-        header = (getattr(response, "headers", {}) or {}).get("Retry-After")
+        headers = getattr(response, "headers", {}) or {}
+        header = None
+        try:
+            for key, value in headers.items():
+                if str(key).lower() == "retry-after":
+                    header = value
+                    break
+        except AttributeError:  # pragma: no cover - exotic mapping
+            header = headers.get("Retry-After")
         if header:
             try:
                 delay = float(header)
             except (TypeError, ValueError):
-                delay = None
+                try:
+                    target = parsedate_to_datetime(str(header))
+                    if target.tzinfo is None:
+                        target = target.replace(tzinfo=timezone.utc)
+                    delay = (target - datetime.now(timezone.utc)).total_seconds()
+                except (TypeError, ValueError, OverflowError):
+                    delay = None
             if delay is not None:
                 return max(0.0, min(delay, self.max_retry_after))
         return self.backoff * (2**attempt)

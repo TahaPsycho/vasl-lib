@@ -69,8 +69,7 @@ class RoomsMixin:
     def create_room(self, name: str, **fields: Any) -> Any:
         """``POST /chat/rooms`` — create a group or channel."""
 
-        body = {"name": name}
-        body.update(fields)
+        body = {**fields, "name": name}
         return data_of(self.transport.post("/chat/rooms", json_body=body))
 
     def leave_room(
@@ -357,8 +356,7 @@ class RoomsMixin:
     ) -> List[Any]:
         """``GET /chat/rooms/:id/members/search`` (empty query lists members)."""
 
-        query_params: Dict[str, Any] = {"q": str(query or "")}
-        query_params.update(params)
+        query_params: Dict[str, Any] = {**params, "q": str(query or "")}
         payload = self.transport.get(
             self._room_path(room_id, "/members/search"),
             params=clean_params(query_params),

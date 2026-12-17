@@ -61,7 +61,7 @@ class MusicMixin:
 
         return data_of(
             self.transport.get(
-                "/music/search", params=clean_params({"q": query, **params})
+                "/music/search", params=clean_params({**params, "q": query})
             )
         )
 
@@ -314,7 +314,7 @@ class MusicMixin:
         return data_of(
             self.transport.get(
                 "/music/playlists/search",
-                params=clean_params({"q": query, **params}),
+                params=clean_params({**params, "q": query}),
             )
         )
 
@@ -412,8 +412,7 @@ class MusicMixin:
     def play_event(self, song_id: str, **fields: Any) -> Any:
         """Record a play (``POST /music/play-event``)."""
 
-        body = {"songId": str(song_id)}
-        body.update(fields)
+        body = {**fields, "songId": str(song_id)}
         return self.transport.post("/music/play-event", json_body=body)
 
     def listening_status(self, payload: Mapping[str, Any]) -> Any:

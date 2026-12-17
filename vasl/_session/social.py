@@ -11,12 +11,14 @@ from .common import _ids, _put_upload
 
 class SocialMixin:
     def me(self) -> Any:
-        return self.transport.get("/user/profile")
+        return data_of(self.transport.get("/user/profile"))
 
     def update_profile(self, **fields: Any) -> Any:
         """``PUT /user/profile`` — update the editable profile fields."""
 
-        return self.transport.request_json("PUT", "/user/profile", json_body=fields)
+        return data_of(
+            self.transport.request_json("PUT", "/user/profile", json_body=fields)
+        )
 
     def update_activity(self) -> Any:
         """Ping presence (``PUT /user/activity``, no body)."""
@@ -280,8 +282,9 @@ class SocialMixin:
         body: Dict[str, Any] = {"reason": str(reason)}
         if category:
             body["category"] = category
-        if message_ids:
-            body["messageIds"] = _ids(message_ids)
+        ids = _ids(message_ids) if message_ids is not None else []
+        if ids:
+            body["messageIds"] = ids
             if room_id:
                 body["roomId"] = str(room_id)
         if attach_recent_dm:
@@ -328,7 +331,7 @@ class SocialMixin:
 
     def search_uploaders(self, query: str, **params: Any) -> List[Any]:
         payload = self.transport.get(
-            "/user/search-uploaders", params=clean_params({"q": query, **params})
+            "/user/search-uploaders", params=clean_params({**params, "q": query})
         )
         return extract_items(payload, "users")
 
@@ -366,12 +369,14 @@ class SocialMixin:
     def user_by_mention(self, display_name: str) -> Any:
         """Resolve ``@name`` exactly like the chat mention picker."""
 
-        wanted = str(display_name or "").lstrip("@")
+        wanted = str(display_name or "").strip().lstrip("@")
         payload = self.transport.get("/chat/users/mention-search", params={"q": wanted})
         items = extract_items(payload, "users")
         if items:
             for item in items:
-                if str(item.get("displayName", "")).lower() == wanted.lower():
+                if isinstance(item, dict) and (
+                    str(item.get("displayName", "")).lower() == wanted.lower()
+                ):
                     return item
             return items[0]
         return data_of(payload)

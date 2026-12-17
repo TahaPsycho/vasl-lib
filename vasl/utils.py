@@ -259,6 +259,7 @@ def parse_presign(payload: Any) -> Tuple[Optional[str], Optional[str], Optional[
         or envelope.get("publicUrl")
         or envelope.get("public_url")
         or payload.get("publicUrl")
+        or payload.get("public_url")
     )
     return url, key, public
 
@@ -268,15 +269,21 @@ def parse_file_id(payload: Any) -> Optional[str]:
 
     if not isinstance(payload, dict):
         return None
-    for container in (
-        payload,
-        payload.get("file"),
-        payload.get("data"),
-        payload.get("result"),
-    ):
-        if isinstance(container, dict):
-            for key in ("id", "_id", "fileId", "file_id"):
-                value = container.get(key)
-                if value:
-                    return str(value)
+    containers: List[Any] = []
+    seen: set = set()
+
+    def add(value: Any) -> None:
+        if isinstance(value, dict) and id(value) not in seen:
+            seen.add(id(value))
+            containers.append(value)
+
+    add(payload)
+    for container in containers:
+        for wrapper in ("file", "data", "result"):
+            add(container.get(wrapper))
+    for container in containers:
+        for key in ("id", "_id", "fileId", "file_id"):
+            value = container.get(key)
+            if value:
+                return str(value)
     return None

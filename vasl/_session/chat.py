@@ -31,6 +31,8 @@ class ChatMixin:
 
         body: Dict[str, Any] = {"content": content, "roomId": str(room_id)}
         body.update(fields)
+        body["content"] = content
+        body["roomId"] = str(room_id)
         body["clientMessageId"] = (
             client_message_id or body.get("clientMessageId") or str(uuid4())
         )
@@ -203,8 +205,11 @@ class ChatMixin:
     def forward_messages(
         self, message_ids: Any, target_room_id: str, **extra: Any
     ) -> Any:
-        body = {"messageIds": _ids(message_ids), "targetRoomId": str(target_room_id)}
+        ids = _ids(message_ids)
+        body = {"messageIds": ids, "targetRoomId": str(target_room_id)}
         body.update(extra)
+        body["messageIds"] = ids
+        body["targetRoomId"] = str(target_room_id)
         return self.transport.post("/chat/messages/forward", json_body=body)
 
     def react(self, message_id: str, emoji: str) -> Any:

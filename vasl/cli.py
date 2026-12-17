@@ -58,6 +58,12 @@ def save_credentials(data: Dict[str, Any]) -> None:
     CREDENTIALS_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = CREDENTIALS_PATH.with_suffix(".tmp")
     payload = json.dumps(data, ensure_ascii=False, indent=1)
+    # A leftover temp file may already have been created with a looser mode;
+    # remove it so O_CREAT applies 0600 to the new inode from the start.
+    try:
+        os.unlink(str(tmp))
+    except FileNotFoundError:
+        pass
     fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -72,7 +78,14 @@ def save_credentials(data: Dict[str, Any]) -> None:
         os.chmod(tmp, 0o600)
     except OSError:
         pass
-    tmp.replace(CREDENTIALS_PATH)
+    try:
+        tmp.replace(CREDENTIALS_PATH)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     try:
         os.chmod(CREDENTIALS_PATH, 0o600)
     except OSError:  # pragma: no cover - Windows without chmod support
@@ -173,8 +186,8 @@ def cmd_send(args: argparse.Namespace) -> int:
     # The socket only receives room events for rooms the account is in.
     ensure_room_membership(client, args.room)
     socket = Realtime(client.token or "", send_gap=0, logger=print)
-    socket.connect()
     try:
+        socket.connect()
         ack = socket.send_message(args.room, args.text)
         _print(ack)
     finally:

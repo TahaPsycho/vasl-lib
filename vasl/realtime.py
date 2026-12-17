@@ -89,6 +89,7 @@ class Realtime:
         self._ready_hooks: List[Handler] = []
         self._rooms: Set[str] = set()
         self._send_lock = threading.Lock()
+        self._room_locks: Dict[Any, threading.Lock] = {}
         self._last_send = 0.0
         self._last_send_by_room: Dict[str, float] = {}
         self.ready = threading.Event()
@@ -249,7 +250,7 @@ class Realtime:
         ack = self._call(
             "chat:room:messages-init", {"roomId": room_id}, timeout=timeout
         )
-        if isinstance(ack, dict) and ack.get("ok") is not False:
+        if not isinstance(ack, dict) or ack.get("ok") is not False:
             self._rooms.add(room_id)
         return ack
 
@@ -275,19 +276,21 @@ class Realtime:
         """
 
         payload: Dict[str, Any] = {
-            "roomId": room_id,
-            "messageType": message_type,
-            "content": content,
+            key: value
+            for key, value in (extra or {}).items()
+            if key not in ("roomId", "messageType", "content", "replyTo")
         }
+        payload["roomId"] = room_id
+        payload["messageType"] = message_type
+        payload["content"] = content
         if reply_to is not None:
             if isinstance(reply_to, str):
                 payload["replyTo"] = {"messageId": reply_to}
             else:
                 payload["replyTo"] = dict(reply_to)
-        if extra:
-            payload.update(extra)
-        with self._send_lock:
-            last = self._last_send_by_room.get(room_id)
+        with self._lock_for_room(room_id):
+            with self._send_lock:
+                last = self._last_send_by_room.get(room_id)
             # Only a room we already sent to can make us wait; the monotonic
             # clock starts at boot, so 0.0 is not a safe "never sent" marker.
             wait = 0.0 if last is None else last + self.send_gap - time.monotonic()
@@ -297,10 +300,25 @@ class Realtime:
                 ack = self._call("send-message", payload, timeout=timeout)
             finally:
                 now = time.monotonic()
-                self._last_send = now
-                self._last_send_by_room[room_id] = now
+                with self._send_lock:
+                    self._last_send = now
+                    self._last_send_by_room[room_id] = now
         self._note_ack(ack)
         return ack
+
+    def _lock_for_room(self, room_id: Any) -> threading.Lock:
+        """Per-room send lock, created lazily for older/manual instances."""
+
+        with self._send_lock:
+            locks = getattr(self, "_room_locks", None)
+            if locks is None:
+                locks = {}
+                self._room_locks = locks
+            lock = locks.get(room_id)
+            if lock is None:
+                lock = threading.Lock()
+                locks[room_id] = lock
+            return lock
 
     def _note_ack(self, ack: Any) -> None:
         """Log a rejected send and flag a frozen/banned account."""

@@ -6,13 +6,16 @@ a renamed field fails here instead of at runtime against the live server.
 
 import json
 from datetime import datetime, timezone
-from urllib.parse import quote
+from urllib.parse import parse_qsl, quote, urlsplit
 from uuid import UUID
 
 import pytest
 from conftest import FakeResponse, FakeSession
 
+from vasl.config import SESSION_API_BASE
 from vasl.session import SessionClient
+
+_BASE_PATH = urlsplit(SESSION_API_BASE).path.rstrip("/")
 
 
 def _call(func, responses=1):
@@ -30,6 +33,19 @@ def _assert(call, method, path, body=None, query=None):
             assert part in call["url"], f"{part!r} missing from {call['url']}"
     if body is None:
         assert call["data"] in (None, b"")
+    else:
+        assert json.loads(call["data"]) == body
+
+
+def _assert_exact(call, method, path, body=None, query=None):
+    assert call["method"] == method
+    parts = urlsplit(call["url"])
+    assert parts.path == _BASE_PATH + path
+    expected_query = sorted(tuple(part.split("=", 1)) for part in (query or []))
+    assert sorted(parse_qsl(parts.query, keep_blank_values=True)) == expected_query
+    assert call.get("files") is None
+    if body is None:
+        assert call["data"] is None
     else:
         assert json.loads(call["data"]) == body
 
@@ -893,13 +909,75 @@ CASES = [
     ),
 ]
 
+EXACT_CASES = [
+    (
+        lambda c: c.retract_poll_vote("m1"),
+        "DELETE",
+        "/chat/polls/m1/vote",
+    ),
+    (
+        lambda c: c.poll_voters("m1", option="o1", cursor="c1"),
+        "GET",
+        "/chat/polls/m1/voters",
+        None,
+        ["option=o1", "cursor=c1"],
+    ),
+    (
+        lambda c: c.decline_game("m1"),
+        "POST",
+        "/chat/games/m1/decline",
+        {},
+    ),
+    (lambda c: c.game("m1"), "GET", "/chat/games/m1"),
+    (lambda c: c.scheduled_counts(), "GET", "/chat/scheduled/counts"),
+    (
+        lambda c: c.scheduled_in_room("r1"),
+        "GET",
+        "/chat/scheduled/room/r1",
+    ),
+    (
+        lambda c: c.update_scheduled("s1", content="later"),
+        "PATCH",
+        "/chat/scheduled/s1",
+        {"content": "later"},
+    ),
+    (
+        lambda c: c.delete_scheduled("s1"),
+        "DELETE",
+        "/chat/scheduled/s1",
+    ),
+    (
+        lambda c: c.scheduled_files(limit=5, cursor="c1"),
+        "GET",
+        "/files/scheduled",
+        None,
+        ["limit=5", "cursor=c1"],
+    ),
+    (
+        lambda c: c.update_scheduled_file("f1", content="later"),
+        "PATCH",
+        "/files/scheduled/f1",
+        {"content": "later"},
+    ),
+    (
+        lambda c: c.delete_scheduled_file("f1"),
+        "DELETE",
+        "/files/scheduled/f1",
+    ),
+]
 
-def test_new_session_routes():
-    for case in CASES:
+
+def _run_cases(cases, check):
+    for case in cases:
         func, method, path = case[:3]
         body = case[3] if len(case) > 3 else None
         query = case[4] if len(case) > 4 else None
-        _assert(_call(func), method, path, body, query)
+        check(_call(func), method, path, body, query)
+
+
+def test_new_session_routes():
+    _run_cases(CASES, _assert)
+    _run_cases(EXACT_CASES, _assert_exact)
 
 
 def test_accept_game_posts_an_empty_body():

@@ -46,6 +46,21 @@ __all__ = [
 ]
 
 
+def _id_list(values: Optional[Iterable[str]]) -> List[str]:
+    if values is None:
+        return []
+    if isinstance(values, str):
+        values = [values]
+    cleaned: List[str] = []
+    for value in values:
+        if value is None:
+            continue
+        text = str(value).strip()
+        if text:
+            cleaned.append(text)
+    return list(dict.fromkeys(cleaned))
+
+
 class _Resource:
     def __init__(self, client: "DevClient") -> None:
         self._client = client
@@ -150,8 +165,7 @@ class VaslsResource(_Resource):
     def comment(self, vasl_id: str, text: str, **extra: Any) -> Any:
         """``POST /vasls/:id/comments`` with ``{"content": text}``."""
 
-        body = {"content": text}
-        body.update(extra)
+        body = {**extra, "content": text}
         return self._client._post(
             f"/vasls/{quote_segment(vasl_id)}/comments", json_body=body
         )
@@ -191,7 +205,7 @@ class MusicResource(_Resource):
         """``GET /music/lyrics/bulk`` (special ``music.lyrics_bulk`` grant)."""
 
         return self._client._get(
-            "/music/lyrics/bulk", params={"ids": ",".join(map(str, track_ids))}
+            "/music/lyrics/bulk", params={"ids": ",".join(_id_list(track_ids))}
         )
 
     def artist(self, name: str) -> Any:
@@ -217,8 +231,7 @@ class MusicResource(_Resource):
         return self._client._delete(f"/music/liked/{quote_segment(track_id)}")
 
     def play_event(self, track_id: str, **payload: Any) -> Any:
-        body = {"trackId": track_id}
-        body.update(payload)
+        body = {**payload, "trackId": track_id}
         return self._client._post("/music/play-events", json_body=body)
 
     # -- playlists ---------------------------------------------------------
@@ -233,8 +246,7 @@ class MusicResource(_Resource):
         return self._client._get(f"/music/playlists/{quote_segment(playlist_id)}")
 
     def create_playlist(self, name: str, **extra: Any) -> Any:
-        body = {"name": name}
-        body.update(extra)
+        body = {**extra, "name": name}
         return self._client._post("/music/playlists", json_body=body)
 
     def update_playlist(self, playlist_id: str, **fields: Any) -> Any:
@@ -252,8 +264,7 @@ class MusicResource(_Resource):
         )
 
     def add_track(self, playlist_id: str, track_id: str, **extra: Any) -> Any:
-        body = {"trackId": track_id}
-        body.update(extra)
+        body = {**extra, "trackId": track_id}
         return self._client._post(
             f"/music/playlists/{quote_segment(playlist_id)}/tracks", json_body=body
         )
@@ -360,8 +371,7 @@ class ChatResource(_Resource):
     def send(self, room_id: str, content: str, **extra: Any) -> Any:
         """``POST /chat/rooms/:id/messages`` — REST bot message (no realtime ACK)."""
 
-        body = {"content": content}
-        body.update(extra)
+        body = {**extra, "content": content}
         return self._client._post(
             f"/chat/rooms/{quote_segment(room_id)}/messages", json_body=body
         )
@@ -392,8 +402,7 @@ class UploadsResource(_Resource):
     def finalize(self, key: str, **fields: Any) -> Any:
         """Turn a stored object into a file record (``storage_key`` body)."""
 
-        body: Dict[str, Any] = {"storage_key": key}
-        body.update(fields)
+        body: Dict[str, Any] = {**fields, "storage_key": key}
         return self._client._post("/uploads/finalize", json_body=body)
 
     def batch(self, files: Iterable[Dict[str, Any]], **extra: Any) -> Any:
@@ -406,8 +415,7 @@ class UploadsResource(_Resource):
         ``file_size``).
         """
 
-        body: Dict[str, Any] = {"files": list(files)}
-        body.update(extra)
+        body: Dict[str, Any] = {**extra, "files": list(files)}
         return self._client._post("/uploads/batch", json_body=body)
 
     def upload(
@@ -458,7 +466,7 @@ class NotificationsResource(_Resource):
         return self._client._get("/notifications/unseen-count")
 
     def mark_seen(self, ids: Optional[Iterable[str]] = None) -> Any:
-        body: Dict[str, Any] = {"ids": list(ids)} if ids is not None else {}
+        body: Dict[str, Any] = {"ids": _id_list(ids)} if ids is not None else {}
         return self._client._post("/notifications/mark-seen", json_body=body)
 
 

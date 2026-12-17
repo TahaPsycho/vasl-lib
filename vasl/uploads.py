@@ -102,11 +102,11 @@ def upload_file(
         finalize = _with_fallback(
             transport,
             finalize_path,
-            {"storage_key": key, **extra},
-            {"key": key, **extra},
+            {**extra, "storage_key": key},
+            {**extra, "key": key},
         )
     else:
-        finalize = _with_fallback(transport, finalize_path, {"key": key, **extra})
+        finalize = _with_fallback(transport, finalize_path, {**extra, "key": key})
 
     final = data_of(finalize)
     if public_url is None and isinstance(final, dict):

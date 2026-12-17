@@ -6,7 +6,7 @@ from typing import Any, List, Optional
 
 from ..models import UploadResult
 from ..signing import quote_segment
-from ..uploads import upload_file
+from ..uploads import read_source, upload_file
 from ..utils import clean_params, data_of, extract_items
 from .common import _ids, _read_blob
 
@@ -257,6 +257,7 @@ class FilesMixin:
 
         body = {"content": text}
         body.update(extra)
+        body["content"] = text
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/comments", json_body=body
         )
@@ -389,6 +390,7 @@ class FilesMixin:
     def comment_story(self, story_id: str, text: str, **extra: Any) -> Any:
         body = {"content": text}
         body.update(extra)
+        body["content"] = text
         return self.transport.post(
             f"/files/stories/{quote_segment(story_id)}/comments", json_body=body
         )
@@ -453,18 +455,16 @@ class FilesMixin:
 
     # -- song detection ----------------------------------------------------
 
-    def song_detect(self, clip: Any, *, filename: str = "clip.wav") -> Any:
+    def song_detect(self, clip: Any, *, filename: Optional[str] = None) -> Any:
         """Fingerprint a short audio clip; poll :meth:`song_detect_status`."""
 
-        if isinstance(clip, (bytes, bytearray)):
-            data = bytes(clip)
-        else:
-            with open(clip, "rb") as handle:
-                data = handle.read()
+        if filename is None and isinstance(clip, (bytes, bytearray)):
+            filename = "clip.wav"
+        data, name, detected = read_source(clip, filename)
         response = self.transport.request(
             "POST",
             "/files/song-detect",
-            files={"clip": (filename, data, "audio/wav")},
+            files={"clip": (name, data, detected)},
             timeout=30,
         )
         return data_of(response.json())
