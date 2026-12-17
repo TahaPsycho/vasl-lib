@@ -481,7 +481,7 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 | Comments/stories | `file_comments`, `comment_file`, `pin_comment`, `stories`, `user_stories`, `vote_story_poll`, `comment_story` | `/files…` |
 | Collab/detect | `invite_collab`, `accept_collab`, `song_detect`, `song_detect_status` | `/files…` |
 | Chat | `public_rooms`, `my_rooms`, `join_room`, `room_messages`, `create_room`, `leave_room`, `delete_private_chat` | `/chat/rooms…`, `/chat/private…` |
-| Messages | `send_message`, `edit_message`, `delete_message`, `forward_messages`, `delete_message_for_me`, `react`, `seen_by` | `/chat/messages…` |
+| Messages | `send_message`, `edit_message`, `delete_message`, `forward_messages`, `delete_message_for_me`, `react`, `seen_by` | `/chat/messages…`, `/chat/seen-by/{id}` |
 | Media | `send_file`, `send_voice`, `send_video_note` | `/chat/send-file`, `/chat/send-voice`, `/chat/send-video-note` |
 | Polls | `vote_poll`, `retract_poll_vote`, `close_poll`, `poll_states`, `poll_voters` | `/chat/polls…` |
 | Games | `invite_game`, `accept_game`, `decline_game`, `game_move`, `resign_game`, `game` | `/chat/games…` |
@@ -494,7 +494,7 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 | Notifications | `notifications`, `notification_tab_counts`, `mentions_and_comments`, `votes_and_likes`, `new_vaslers`, `clear_notifications`, `delete_notifications`, `restore_notifications`, `notification_settings` | `/notifications…`, `/chat/notifications/settings` |
 | Chat discovery/presence | `discover_rooms`, `recommended_rooms`, `global_top`, `open_private_chat`, `saved_messages_room`, `create_room_check`, `search_chat_users`, `room_preview`, `common_rooms`, `general_online_users` | `/chat…` |
 | Reading and mentions | `mark_messages_seen`, `newer_messages`, `messages_around`, `search_room_messages`, `message_date_anchor`, `room_mentions`, `check_mentions`, `unread_rooms`, `rooms_with_unread`, `mark_rooms_read`, `room_hidden_from`, `check_room_custom_id` | `/chat/messages…`, `/chat/rooms…` |
-| Stickers and GIFs | `send_sticker`, `stickers`, `frequent_stickers`, `popular_stickers`, `search_stickers`, `use_sticker`, `save_sticker_url`, `upload_gif`, `gif_status`, `trending_gifs`, `search_gifs`, `saved_gifs`, `save_gif`, `unsave_gif`, `send_gif`, `report_gif` | `/chat/stickers…`, `/chat/gifs…` |
+| Stickers and GIFs | `send_sticker`, `stickers`, `frequent_stickers`, `popular_stickers`, `search_stickers`, `use_sticker`, `save_sticker_url`, `upload_gif`, `gif_status`, `trending_gifs`, `search_gifs`, `saved_gifs`, `save_gif`, `unsave_gif`, `send_gif`, `report_gif` | `/chat/stickers…`, `/chat/gifs…`, `/chat/send-sticker` |
 | Chat profile/attachments | `chat_profile`, `set_chat_display_name`, `check_chat_display_name`, `remove_attachment`, `presign_chat_thumbnail`, `chat_image_copy` | `/chat…` |
 | Feed and covers | `refresh_feed`, `presign_thumbnail`, `cover_frames`, `cover_frame` | `/files…` |
 | Feed prefs | `feed_prefs`, `set_feed_pref`, `clear_file_feed_pref`, `delete_feed_pref_entry`, `clear_feed_prefs`, `mute_author`, `unmute_author` | `/feed-prefs…` |
@@ -502,7 +502,7 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 | Photos/avatars | `upload_room_avatar`, `upload_room_banner`, `upload_profile_avatar`, `upload_profile_background`, `delete_room_photo`, `set_main_room_photo`, `remove_room_avatar`, `remove_room_banner`, `delete_profile_photo`, `set_main_profile_photo`, `remove_profile_avatar`, `remove_profile_background` | `/chat/rooms…`, `/user/profile…` |
 | Artists | `search_artists`, `artist_songs`, `artist_songs_by_name`, `follow_artist`, `unfollow_artist`, `followed_artists`, `my_artists`, `liked_status`, `similar_songs`, `discover_shelves` | `/music…` |
 | Lyrics | `music_lyrics`, `set_music_lyrics`, `report_music_lyrics`, `my_lyrics_submissions`, `withdraw_lyrics_submission` | `/music/lyrics…` |
-| Listening/store | `download_links`, `friends_listening`, `mutual_vaslers_listening`, `listen_along`, `yt_search`, `yt_import`, `yt_import_status`, `music_store_status`, `music_store_search`, `music_store_job`, `music_play_counts`, `profile_music_browse` | `/music…`, `/music-store…` |
+| Listening/store | `download_links`, `friends_listening`, `mutual_vaslers_listening`, `listen_along`, `yt_search`, `yt_import`, `yt_import_status`, `music_store_status`, `music_store_search`, `music_store_job`, `music_play_counts`, `profile_music_browse` | `/music…`, `/music-store…`, `/user/profile/music/browse` |
 | User profile | `set_display_name`, `set_profile_emoji`, `set_profile_music`, `remove_profile_music`, `update_activity`, `report_context`, `report_user` | `/user…` |
 | Chat folders | `chat_folders`, `create_chat_folder`, `update_chat_folder`, `reorder_chat_folders`, `delete_chat_folder`, `set_chat_pins`, `reorder_chat_tabs` | `/user/chat-folders…`, `/user/chat-pins`, `/user/chat-tabs/reorder` |
 | User social | `vaslers`, `vasling`, `user_vasls`, `toggle_vasler`, `remove_vasler`, `message_exceptions`, `clear_message_exceptions`, `referral`, `regenerate_referral`, `report_room` | `/user…` |
