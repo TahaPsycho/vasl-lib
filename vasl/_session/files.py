@@ -2,27 +2,30 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from typing import Any, Callable, List, Optional
 
 from ..models import UploadResult
 from ..signing import quote_segment
+from ..types import CommentDict, JsonDict, VaslDict
 from ..uploads import read_source, upload_file
 from ..utils import clean_params, data_of, extract_items
-from .common import _ids, _read_blob
+from .common import _ids, _read_blob, _SessionMixinBase
 
 
-class FilesMixin:
-    def feed(self, **params: Any) -> List[Any]:
+class FilesMixin(_SessionMixinBase):
+    def feed(self, **params: Any) -> List[VaslDict]:
         """Global feed (``GET /files``)."""
 
         payload = self.transport.get("/files", params=clean_params(params))
         return extract_items(payload, "files")
 
-    def liked_files(self, **params: Any) -> List[Any]:
+    def liked_files(self, **params: Any) -> List[VaslDict]:
         payload = self.transport.get("/files/liked", params=clean_params(params))
         return extract_items(payload, "files")
 
-    def activity(self, kind: Optional[str] = None, cursor: Optional[str] = None) -> Any:
+    def activity(
+        self, kind: Optional[str] = None, cursor: Optional[str] = None
+    ) -> JsonDict:
         """``GET /files/activity`` — follow/like activity, newest first."""
 
         return data_of(
@@ -32,17 +35,17 @@ class FilesMixin:
             )
         )
 
-    def mark_files_seen(self, file_ids: Any) -> Any:
+    def mark_files_seen(self, file_ids: Any) -> JsonDict:
         """Mark feed posts as viewed (drives the unseen badge)."""
 
         return self.transport.post("/files/seen", json_body={"fileIds": _ids(file_ids)})
 
-    def mark_following_seen(self, user_ids: Any) -> Any:
+    def mark_following_seen(self, user_ids: Any) -> JsonDict:
         return self.transport.post(
             "/files/following/seen", json_body={"userIds": _ids(user_ids)}
         )
 
-    def post_text(self, **fields: Any) -> Any:
+    def post_text(self, **fields: Any) -> JsonDict:
         """Create a text vasl (``POST /files/text``) with an opaque body.
 
         The web client forwards the object it already assembled
@@ -53,19 +56,19 @@ class FilesMixin:
 
         return self.transport.post("/files/text", json_body=fields)
 
-    def refresh_feed(self) -> Any:
+    def refresh_feed(self) -> JsonDict:
         """Ask the server to refresh the feed cache (no body)."""
 
         return self.transport.post("/files/refresh-feed")
 
-    def presign_thumbnail(self, **fields: Any) -> Any:
+    def presign_thumbnail(self, **fields: Any) -> JsonDict:
         """Presign a thumbnail upload; the app's fields are sent unchanged."""
 
         return data_of(
             self.transport.post("/files/presign-thumbnail", json_body=fields)
         )
 
-    def cover_frames(self, file_id: str, slide: int = 0) -> Any:
+    def cover_frames(self, file_id: str, slide: int = 0) -> JsonDict:
         """Candidate cover frames for a video slide (``GET …/cover-frames``)."""
 
         return data_of(
@@ -75,7 +78,7 @@ class FilesMixin:
             )
         )
 
-    def cover_frame(self, file_id: str, slide_index: int, at_ms: int) -> Any:
+    def cover_frame(self, file_id: str, slide_index: int, at_ms: int) -> JsonDict:
         """Pick a video cover (``{slideIndex, atMs}``)."""
 
         return data_of(
@@ -85,7 +88,7 @@ class FilesMixin:
             )
         )
 
-    def set_feed_pref(self, file_id: str, pref: str) -> Any:
+    def set_feed_pref(self, file_id: str, pref: str) -> JsonDict:
         return data_of(
             self.transport.post(
                 f"/feed-prefs/files/{quote_segment(file_id)}",
@@ -93,12 +96,12 @@ class FilesMixin:
             )
         )
 
-    def clear_file_feed_pref(self, file_id: str) -> Any:
+    def clear_file_feed_pref(self, file_id: str) -> JsonDict:
         """Remove the preference set on one file (``DELETE …/files/:id``)."""
 
         return self.transport.delete(f"/feed-prefs/files/{quote_segment(file_id)}")
 
-    def mute_author(self, author_id: str, file_id: Optional[str] = None) -> Any:
+    def mute_author(self, author_id: str, file_id: Optional[str] = None) -> JsonDict:
         return data_of(
             self.transport.post(
                 f"/feed-prefs/authors/{quote_segment(author_id)}",
@@ -106,7 +109,7 @@ class FilesMixin:
             )
         )
 
-    def unmute_author(self, author_id: str) -> Any:
+    def unmute_author(self, author_id: str) -> JsonDict:
         return self.transport.delete(f"/feed-prefs/authors/{quote_segment(author_id)}")
 
     def feed_prefs(
@@ -114,7 +117,7 @@ class FilesMixin:
         kind: Optional[str] = None,
         before: Optional[str] = None,
         limit: int = 30,
-    ) -> Any:
+    ) -> JsonDict:
         return data_of(
             self.transport.get(
                 "/feed-prefs",
@@ -122,36 +125,36 @@ class FilesMixin:
             )
         )
 
-    def delete_feed_pref_entry(self, pref_id: str) -> Any:
+    def delete_feed_pref_entry(self, pref_id: str) -> JsonDict:
         """Delete one stored feed-pref entry by its own id (``DELETE /feed-prefs/:id``)."""
 
         return self.transport.delete(f"/feed-prefs/{quote_segment(pref_id)}")
 
-    def clear_feed_prefs(self, types: Any) -> Any:
+    def clear_feed_prefs(self, types: Any) -> JsonDict:
         return self.transport.delete(
             "/feed-prefs", params={"types": ",".join(_ids(types))}
         )
 
-    def start_video_edit(self, key: str, edit: Any) -> Any:
+    def start_video_edit(self, key: str, edit: Any) -> JsonDict:
         return data_of(
             self.transport.post(
                 "/files/video-edit", json_body={"key": key, "edit": edit}
             )
         )
 
-    def video_edit_status(self, job_id: str) -> Any:
+    def video_edit_status(self, job_id: str) -> JsonDict:
         return data_of(self.transport.get(f"/files/video-edit/{quote_segment(job_id)}"))
 
-    def cancel_video_edit(self, job_id: str) -> Any:
+    def cancel_video_edit(self, job_id: str) -> JsonDict:
         return self.transport.delete(f"/files/video-edit/{quote_segment(job_id)}")
 
-    def file(self, file_id: str) -> Any:
+    def file(self, file_id: str) -> JsonDict:
         return data_of(self.transport.get(f"/files/{quote_segment(file_id)}"))
 
-    def delete_file(self, file_id: str) -> Any:
+    def delete_file(self, file_id: str) -> JsonDict:
         return self.transport.delete(f"/files/{quote_segment(file_id)}")
 
-    def replace_file_media(self, file_id: str, **fields: Any) -> Any:
+    def replace_file_media(self, file_id: str, **fields: Any) -> JsonDict:
         """Replace a post's media record (``PUT /files/:id/media``, JSON).
 
         The app sends ``mimeType``, ``originalName`` and ``slideIndex`` plus:
@@ -172,38 +175,38 @@ class FilesMixin:
             )
         )
 
-    def share_link(self, file_id: str) -> Any:
+    def share_link(self, file_id: str) -> JsonDict:
         return self.transport.get(f"/files/{quote_segment(file_id)}/share-link")
 
-    def like_file(self, file_id: str) -> Any:
+    def like_file(self, file_id: str) -> JsonDict:
         """Toggle a like on a vasl (``POST /files/:id/like``)."""
 
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/like", json_body={}
         )
 
-    def unlike_file(self, file_id: str) -> Any:
+    def unlike_file(self, file_id: str) -> JsonDict:
         """Remove the like (idempotent ``DELETE``)."""
 
         return self.transport.delete(f"/files/{quote_segment(file_id)}/like")
 
-    def upvote_file(self, file_id: str) -> Any:
+    def upvote_file(self, file_id: str) -> JsonDict:
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/upvote", json_body={}
         )
 
-    def downvote_file(self, file_id: str) -> Any:
+    def downvote_file(self, file_id: str) -> JsonDict:
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/downvote", json_body={}
         )
 
-    def file_voters(self, file_id: str, **params: Any) -> List[Any]:
+    def file_voters(self, file_id: str, **params: Any) -> List[JsonDict]:
         payload = self.transport.get(
             f"/files/{quote_segment(file_id)}/voters", params=clean_params(params)
         )
         return extract_items(payload, "users", "voters")
 
-    def vote_file_poll(self, file_id: str, option_index: int) -> Any:
+    def vote_file_poll(self, file_id: str, option_index: int) -> JsonDict:
         """Vote on a post's poll; the app sends the zero-based option index."""
 
         return self.transport.post(
@@ -211,13 +214,13 @@ class FilesMixin:
             json_body={"optionIndex": option_index},
         )
 
-    def file_revasls(self, file_id: str, **params: Any) -> List[Any]:
+    def file_revasls(self, file_id: str, **params: Any) -> List[JsonDict]:
         payload = self.transport.get(
             f"/files/{quote_segment(file_id)}/revasls", params=clean_params(params)
         )
         return extract_items(payload, "files", "vasls")
 
-    def revasl_quick(self, file_id: str, **fields: Any) -> Any:
+    def revasl_quick(self, file_id: str, **fields: Any) -> JsonDict:
         """Re-vasl a post with no extra text (the app's one-tap button)."""
 
         return self.transport.post(
@@ -241,13 +244,13 @@ class FilesMixin:
 
     # -- comments ----------------------------------------------------------
 
-    def file_comments(self, file_id: str, **params: Any) -> List[Any]:
+    def file_comments(self, file_id: str, **params: Any) -> List[CommentDict]:
         payload = self.transport.get(
             f"/files/{quote_segment(file_id)}/comments", params=clean_params(params)
         )
         return extract_items(payload, "comments")
 
-    def comment_file(self, file_id: str, text: str, **extra: Any) -> Any:
+    def comment_file(self, file_id: str, text: str, **extra: Any) -> JsonDict:
         """Comment on a vasl.
 
         The app sends ``{content, parentId, stickerUrl, mentions}`` plus an
@@ -262,30 +265,32 @@ class FilesMixin:
             f"/files/{quote_segment(file_id)}/comments", json_body=body
         )
 
-    def delete_comment(self, file_id: str, comment_id: str) -> Any:
+    def delete_comment(self, file_id: str, comment_id: str) -> JsonDict:
         return self.transport.delete(
             f"/files/{quote_segment(file_id)}/comments/{quote_segment(comment_id)}"
         )
 
-    def like_comment(self, file_id: str, comment_id: str) -> Any:
+    def like_comment(self, file_id: str, comment_id: str) -> JsonDict:
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/comments/"
             f"{quote_segment(comment_id)}/like",
             json_body={},
         )
 
-    def pin_comment(self, file_id: str, comment_id: str) -> Any:
+    def pin_comment(self, file_id: str, comment_id: str) -> JsonDict:
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/comments/{quote_segment(comment_id)}/pin",
             json_body={},
         )
 
-    def unpin_comment(self, file_id: str, comment_id: str) -> Any:
+    def unpin_comment(self, file_id: str, comment_id: str) -> JsonDict:
         return self.transport.delete(
             f"/files/{quote_segment(file_id)}/comments/{quote_segment(comment_id)}/pin"
         )
 
-    def set_comment_reaction(self, file_id: str, comment_id: str, reaction: str) -> Any:
+    def set_comment_reaction(
+        self, file_id: str, comment_id: str, reaction: str
+    ) -> JsonDict:
         return self.transport.request_json(
             "PUT",
             f"/files/{quote_segment(file_id)}/comments/"
@@ -293,14 +298,14 @@ class FilesMixin:
             json_body={"reaction": str(reaction)},
         )
 
-    def set_comments_closed(self, file_id: str, closed: bool = True) -> Any:
+    def set_comments_closed(self, file_id: str, closed: bool = True) -> JsonDict:
         return self.transport.request_json(
             "PUT",
             f"/files/{quote_segment(file_id)}/comments-closed",
             json_body={"closed": bool(closed)},
         )
 
-    def comment_media_presign(self, file_id: str, **fields: Any) -> Any:
+    def comment_media_presign(self, file_id: str, **fields: Any) -> JsonDict:
         """Presign a comment attachment (pass the app's presign fields).
 
         The response is passed through unchanged; this route differs from the
@@ -314,27 +319,27 @@ class FilesMixin:
 
     # -- stories -----------------------------------------------------------
 
-    def stories(self) -> Any:
+    def stories(self) -> JsonDict:
         """``GET /files/stories`` — the stories rail for the current user."""
 
         return data_of(self.transport.get("/files/stories"))
 
-    def user_stories(self, user_id: str) -> Any:
+    def user_stories(self, user_id: str) -> JsonDict:
         return data_of(
             self.transport.get(f"/files/stories/user/{quote_segment(user_id)}")
         )
 
-    def story_archive(self, **params: Any) -> Any:
+    def story_archive(self, **params: Any) -> JsonDict:
         return data_of(
             self.transport.get("/files/stories/archive", params=clean_params(params))
         )
 
-    def mark_stories_seen(self, file_ids: Any) -> Any:
+    def mark_stories_seen(self, file_ids: Any) -> JsonDict:
         return self.transport.post(
             "/files/stories/seen", json_body={"fileIds": _ids(file_ids)}
         )
 
-    def story_viewers(self, story_id: str, **params: Any) -> Any:
+    def story_viewers(self, story_id: str, **params: Any) -> JsonDict:
         return data_of(
             self.transport.get(
                 f"/files/stories/{quote_segment(story_id)}/viewers",
@@ -344,7 +349,7 @@ class FilesMixin:
 
     def story_poll(
         self, story_id: str, sticker_id: str, before: Optional[str] = None
-    ) -> Any:
+    ) -> JsonDict:
         return data_of(
             self.transport.get(
                 f"/files/stories/{quote_segment(story_id)}/polls/"
@@ -353,7 +358,7 @@ class FilesMixin:
             )
         )
 
-    def vote_story_poll(self, story_id: str, sticker_id: str, option: Any) -> Any:
+    def vote_story_poll(self, story_id: str, sticker_id: str, option: Any) -> JsonDict:
         return self.transport.post(
             f"/files/stories/{quote_segment(story_id)}/polls/"
             f"{quote_segment(sticker_id)}/vote",
@@ -362,7 +367,7 @@ class FilesMixin:
 
     def story_question(
         self, story_id: str, question_id: str, before: Optional[str] = None
-    ) -> Any:
+    ) -> JsonDict:
         return data_of(
             self.transport.get(
                 f"/files/stories/{quote_segment(story_id)}/questions/"
@@ -371,7 +376,9 @@ class FilesMixin:
             )
         )
 
-    def answer_story_question(self, story_id: str, question_id: str, text: str) -> Any:
+    def answer_story_question(
+        self, story_id: str, question_id: str, text: str
+    ) -> JsonDict:
         """Answer a story question; the client sends exactly ``{"text": …}``."""
 
         return self.transport.post(
@@ -380,14 +387,14 @@ class FilesMixin:
             json_body={"text": str(text)},
         )
 
-    def story_comments(self, story_id: str, **params: Any) -> List[Any]:
+    def story_comments(self, story_id: str, **params: Any) -> List[JsonDict]:
         payload = self.transport.get(
             f"/files/stories/{quote_segment(story_id)}/comments",
             params=clean_params(params),
         )
         return extract_items(payload, "comments")
 
-    def comment_story(self, story_id: str, text: str, **extra: Any) -> Any:
+    def comment_story(self, story_id: str, text: str, **extra: Any) -> JsonDict:
         body = {"content": text}
         body.update(extra)
         body["content"] = text
@@ -395,13 +402,13 @@ class FilesMixin:
             f"/files/stories/{quote_segment(story_id)}/comments", json_body=body
         )
 
-    def delete_story_comment(self, story_id: str, comment_id: str) -> Any:
+    def delete_story_comment(self, story_id: str, comment_id: str) -> JsonDict:
         return self.transport.delete(
             f"/files/stories/{quote_segment(story_id)}/comments/"
             f"{quote_segment(comment_id)}"
         )
 
-    def story_sticker_results(self, story_id: str, sticker_id: str) -> Any:
+    def story_sticker_results(self, story_id: str, sticker_id: str) -> JsonDict:
         return data_of(
             self.transport.get(
                 f"/files/stories/{quote_segment(story_id)}/stickers/"
@@ -409,14 +416,16 @@ class FilesMixin:
             )
         )
 
-    def tap_story_sticker(self, story_id: str, sticker_id: str, **fields: Any) -> Any:
+    def tap_story_sticker(
+        self, story_id: str, sticker_id: str, **fields: Any
+    ) -> JsonDict:
         return self.transport.post(
             f"/files/stories/{quote_segment(story_id)}/stickers/"
             f"{quote_segment(sticker_id)}/tap",
             json_body=fields,
         )
 
-    def remind_story_countdown(self, story_id: str, countdown_id: str) -> Any:
+    def remind_story_countdown(self, story_id: str, countdown_id: str) -> JsonDict:
         return self.transport.post(
             f"/files/stories/{quote_segment(story_id)}/countdowns/"
             f"{quote_segment(countdown_id)}/remind",
@@ -425,7 +434,7 @@ class FilesMixin:
 
     # -- collaborations ----------------------------------------------------
 
-    def invite_collab(self, file_id: str, user_id: str) -> Any:
+    def invite_collab(self, file_id: str, user_id: str) -> JsonDict:
         """Invite a co-author to a post (``POST /files/:id/collab``)."""
 
         return self.transport.post(
@@ -433,20 +442,20 @@ class FilesMixin:
             json_body={"userId": str(user_id)},
         )
 
-    def accept_collab(self, file_id: str) -> Any:
+    def accept_collab(self, file_id: str) -> JsonDict:
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/collab/accept", json_body={}
         )
 
-    def decline_collab(self, file_id: str) -> Any:
+    def decline_collab(self, file_id: str) -> JsonDict:
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/collab/decline", json_body={}
         )
 
-    def remove_collab(self, file_id: str) -> Any:
+    def remove_collab(self, file_id: str) -> JsonDict:
         return self.transport.delete(f"/files/{quote_segment(file_id)}/collab")
 
-    def collab_invites(self, before: Optional[str] = None) -> Any:
+    def collab_invites(self, before: Optional[str] = None) -> JsonDict:
         return data_of(
             self.transport.get(
                 "/files/collab/invites", params=clean_params({"before": before})
@@ -455,7 +464,7 @@ class FilesMixin:
 
     # -- song detection ----------------------------------------------------
 
-    def song_detect(self, clip: Any, *, filename: Optional[str] = None) -> Any:
+    def song_detect(self, clip: Any, *, filename: Optional[str] = None) -> JsonDict:
         """Fingerprint a short audio clip; poll :meth:`song_detect_status`."""
 
         if filename is None and isinstance(clip, (bytes, bytearray)):
@@ -469,7 +478,7 @@ class FilesMixin:
         )
         return data_of(response.json())
 
-    def song_detect_status(self, job_id: str) -> Any:
+    def song_detect_status(self, job_id: str) -> JsonDict:
         return data_of(
             self.transport.get(f"/files/song-detect/{quote_segment(job_id)}")
         )
@@ -480,11 +489,15 @@ class FilesMixin:
         *,
         filename: Optional[str] = None,
         mime_type: Optional[str] = None,
+        progress: Optional[Callable[[int, int], Any]] = None,
+        retries: int = 3,
     ) -> UploadResult:
         """Presign → PUT → finalize an upload and return its file id and URL.
 
         The server throttles media finalization (~one per three minutes); a
         ``429`` here means the object reached storage but has no file record.
+        ``progress`` is called as ``progress(sent, total)`` during the storage
+        PUT, which is retried up to ``retries`` times on transient failures.
         """
 
         return upload_file(
@@ -494,4 +507,6 @@ class FilesMixin:
             finalize_path="/files/finalize-upload",
             filename=filename,
             mime_type=mime_type,
+            progress=progress,
+            retries=retries,
         )

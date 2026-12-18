@@ -11,9 +11,10 @@
 
 <p align="center">
   <a href="#نصب"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
-  <a href="https://github.com/TahaPsycho/vasl-lib/releases"><img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8B5CF6?style=flat-square"></a>
+  <a href="https://pypi.org/project/vasl-sdk/"><img alt="PyPI" src="https://img.shields.io/pypi/v/vasl-sdk?style=flat-square&logo=pypi&logoColor=white&label=version"></a>
+  <a href="https://tahapsycho.github.io/vasl-lib/"><img alt="docs" src="https://img.shields.io/badge/docs-GitHub%20Pages-8B5CF6?style=flat-square&logo=readthedocs&logoColor=white"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI passing" src="https://img.shields.io/badge/CI-passing-2EA043?style=flat-square&logo=githubactions&logoColor=white"></a>
-  <a href="#تست-و-توسعه"><img alt="291 tests passing" src="https://img.shields.io/badge/tests-291%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
+  <a href="#تست-و-توسعه"><img alt="315 tests passing" src="https://img.shields.io/badge/tests-317%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#تست-و-توسعه"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square"></a>
@@ -25,12 +26,12 @@
   <a href="#دو-سطح-api">دو سطح API</a> ·
   <a href="#ربات">ربات</a> ·
   <a href="#نقشهٔ-اندپوینتها">نقشهٔ اندپوینت‌ها</a> ·
-  <a href="CHANGELOG.md">تغییرات</a> ·
+  <a href="CHANGELOG.md">تغییرات</a> · <a href="https://tahapsycho.github.io/vasl-lib/">مستندات</a> ·
   <a href="README.en.md">English</a>
 </p>
 
 <div align="center">
-  <sub><b>۲۹۱</b> تست آفلاین · <b>۳۵۸</b> متد · <b>۲</b> سطح API · <b>۱</b> وابستگی اجباری · <b>۰</b> اعتبارنامه برای تست</sub>
+  <sub><b>۳۱۷</b> تست آفلاین · <b>۳۵۸</b> متد · <b>۲</b> سطح API · <b>۱</b> وابستگی اجباری · <b>۰</b> اعتبارنامه برای تست</sub>
 </div>
 
 ```python
@@ -66,20 +67,29 @@ client.send_message("room_id", "سلام از vasl-sdk")
 ## نصب
 
 ```bash
+python -m pip install vasl-sdk                 # هستهٔ سبک
+python -m pip install "vasl-sdk[realtime]"     # + سوکت و فریم‌ورک ربات
+python -m pip install "vasl-sdk[cli,async]"    # + keyring و httpx
+```
+
+یا از سورس:
+
+```bash
 git clone https://github.com/TahaPsycho/vasl-lib.git
 cd vasl-lib
-
-python -m pip install -e .              # هستهٔ سبک
-python -m pip install -e ".[realtime]"  # + سوکت و فریم‌ورک ربات
+python -m pip install -e ".[dev]"
 ```
 
 - پایتون **۳.۹ به بالا**
 - تنها وابستگی اجباری: `requests`
-- سوکت و ربات: `python-socketio[client]` (اختیاری)
-- توسعه: `python -m pip install -e ".[dev]"` (pytest + ruff)
+- سوکت و ربات: `python-socketio[client]` (اختیاری — `[realtime]`)
+- نسخهٔ Async: `httpx` (اختیاری — `[async]`)
+- ذخیرهٔ امن توکن CLI: `keyring` (اختیاری — `[cli]`)
+- توسعه: `python -m pip install -e ".[dev]"` (pytest + ruff + mypy + httpx + keyring + socketio)
+- مستندات کامل API: [tahapsycho.github.io/vasl-lib](https://tahapsycho.github.io/vasl-lib/)
 
 > [!TIP]
-> نصب بالا از سورس است. بعد از آن هم `import vasl` کار می‌کند و هم دستور `vasl` در دسترس قرار می‌گیرد؛ در ویندوز اگر `vasl` در `PATH` نبود از `python -m vasl` استفاده کنید.
+> در ویندوز اگر `vasl` در `PATH` نبود از `python -m vasl` استفاده کنید.
 
 ---
 
@@ -158,7 +168,7 @@ cap_token = solve_captcha()
 | `VASL_API_ORIGIN` / `VASL_WS_URL` | میزبان جایگزین یا محیط staging |
 
 > [!WARNING]
-> توکن و کلید را در گیت، لاگ یا کد نگذارید. کتابخانه خودش هیچ اعتبارنامه‌ای را ذخیره نمی‌کند؛ فقط CLI توکن را در `~/.config/vasl/credentials.json` با مجوز `0600` می‌نویسد.
+> توکن و کلید را در گیت، لاگ یا کد نگذارید. کتابخانه خودش هیچ اعتبارنامه‌ای را ذخیره نمی‌کند؛ فقط CLI توکن را در keyring سیستم نگه می‌دارد و اگر keyring در دسترس نباشد در `~/.config/vasl/credentials.json` با مجوز `0600` می‌نویسد.
 
 ---
 
@@ -320,6 +330,34 @@ rt.run_forever()
 
 ---
 
+## نسخهٔ Async
+
+```python
+import asyncio
+from vasl import AsyncSessionClient, AsyncVaslBot
+
+async def main():
+    async with AsyncSessionClient() as client:
+        print(await client.me())
+        async for message in client.iter_messages("room_id"):
+            print(message["_id"])
+
+    bot = AsyncVaslBot(display_name="my_bot", password="...", rooms="auto")
+
+    @bot.command("ping")
+    async def ping(ctx):
+        await ctx.reply("pong")
+
+    await bot.start()
+    await bot.realtime.run_forever()
+
+asyncio.run(main())
+```
+
+`AsyncDevClient` و `AsyncRealtime` هم همین الگو را دارند. متدهای پرکاربرد روی `AsyncTransport` (`httpx.AsyncClient`) نیتیو اجرا می‌شوند: پروفایل/شبکهٔ اجتماعی، روم‌ها و نقش‌ها، ارسال/ویرایش/واکنش پیام، فید/فایل‌ها، موزیک، نوتیفیکیشن‌ها، آپلود و همهٔ namespaceهای `AsyncDevClient` (`search`، `vasls`، `music`، `users`، `chat`، `uploads`، `notifications`)؛ متدهای کم‌کاربرد باقی‌مانده همچنان به‌صورت coroutine در ترد کارگر در دسترس‌اند. مثل نسخهٔ sync، اگر `display_name` و `password` بدهید توکن منقضی JWT پیش از اتصال/اتصال مجدد realtime و پس از ۴۰۱ خودکار تازه می‌شود (`refresh_token()`، `token_refresh_margin=60`). نصب: `pip install "vasl-sdk[async]"`.
+
+---
+
 ## ربات
 
 ```python
@@ -436,15 +474,35 @@ result = SessionClient().upload("photo.jpg")
 print(result.file_id, result.public_url, result.size)
 ```
 
-مسیر کامل: `POST /files/presign-upload` → `PUT` به URL امضاشدهٔ ArvanCloud → `POST /files/finalize-upload`.
+مسیر کامل: `POST /files/presign-upload` → `PUT` به URL امضاشدهٔ ArvanCloud → `POST /files/finalize-upload`. آپلود به storage روی خطای شبکه و وضعیت‌های `408`/`429`/`5xx` از ابتدا دوباره تلاش می‌شود و callback پیشرفت می‌پذیرد:
+
+```python
+result = client.upload(
+    "song.mp3",
+    progress=lambda sent, total: print(f"{sent}/{total}"),
+    retries=3,
+)
+```
 
 برای GIFهای چت، `upload_gif("cat.gif")` فایل را با فیلد multipart `file` به `POST /chat/gifs/upload` می‌فرستد. `replace_file_media` هم رسانهٔ پست را با `PUT /files/:id/media` عوض می‌کند و بدنهٔ اپ (`mimeType`، `originalName`، `slideIndex` و `reason`/`key`) را همان‌طور می‌فرستد؛ `replace`/`crop` بدون `key` پیش از درخواست خطا می‌دهند.
 
 خط پایپ‌لاین رسانه حدوداً هر ۳ دقیقه یک finalize را قبول می‌کند؛ `429` یعنی آبجکت روی CDN هست ولی رکورد فایل ساخته نشده (یتیم).
 
+در کلاینت‌های async (`AsyncSessionClient.upload` و `AsyncDevClient.uploads.upload`) همین آپلود فایل را تکه‌تکه از دیسک و داخل ترد کارگر می‌خواند، پیشرفت واقعی هر تکه را با `progress(sent, total)` گزارش می‌دهد و event loop را بلوکه نمی‌کند.
+
 روی API توسعه‌دهنده قرارداد تازه snake_case است: presign بدنهٔ `mime_type`/`file_size`، پاسخ `data.upload.url` + `data.storage_key`، و finalize بدنهٔ `storage_key` (به‌همراه `name`/`tags`). `api.uploads.upload(..., name=..., tags=[...])` همین را می‌فرستد و اگر سرور بدنه را رد کند خودکار به camelCase برمی‌گردد. مجوز `upload.batch` هم `api.uploads.batch([...])` را فعال می‌کند (تا ۵۰ فایل، هر ورودی نتیجهٔ خودش را دارد).
 
 ---
+
+## تازه‌های ۰.۳.۰
+
+- **نسخهٔ Async:** `AsyncSessionClient`، `AsyncDevClient`، `AsyncRealtime` و `AsyncVaslBot` با `httpx.AsyncClient` (`pip install "vasl-sdk[async]"`). متدهای پرکاربرد (ورود، احراز هویت، پروفایل/شبکهٔ اجتماعی، روم‌ها، چت، فید/فایل‌ها، موزیک، نوتیفیکیشن‌ها، آپلود، صفحه‌بندی و همهٔ namespaceهای `AsyncDevClient`) روی `httpx` نیتیو و async هستند؛ متدهای کم‌کاربرد باقی‌مانده همچنان در ترد کارگر اجرا می‌شوند.
+- **تایپ‌های دقیق‌تر:** `vasl.types` شکل‌های `TypedDict` برای کاربر، اتاق، پیام، فایل، ترک، واسل، پلی‌لیست، کامنت، سشن، نوتیفیکیشن، پاسخ‌های آپلود/سهمیه/محدودیت، رویدادهای Realtime و ACKهای سوکت دارد و برای پاسخ‌های عمومی `JsonDict` تعریف شده است. همهٔ متدهای عمومی `SessionClient`، `DevClient` و کلاینت‌های async نیتیو نوع بازگشتی صریح دارند (بدون `Any` خالی)؛ `Realtime.on()`/`AsyncRealtime.on()` هندلرهای رایج را تایپ می‌کنند و `mypy vasl` در CI اجرا می‌شود.
+- **هلپرهای صفحه‌بندی:** `SessionClient.paginate()`، `iter_rooms()` و `iter_messages()`.
+- **آپلود مقاوم‌تر:** retry برای `PUT`، callback پیشرفت `progress(sent, total)` و پارامتر `retries=` در آپلود هر دو کلاینت.
+- **CLI بهتر:** دستورهای `upload`، `download`، `messages`، `logout` و `rooms --all`؛ توکن در keyring سیستم با fallback فایل `0600`.
+- **بررسی تایپ:** پیکربندی `mypy` و مرحلهٔ CI/انتشار تایپ‌های پکیج `vasl` را با `check_untyped_defs = true` بررسی می‌کند.
+- **انتشار و مستندات:** workflow انتشار PyPI با Trusted Publishing، سایت MkDocs با mkdocstrings روی GitHub Pages، changelog و نسخه‌بندی واحد (`0.3.0`).
 
 ## تازه‌های ۰.۲.۰
 
@@ -636,11 +694,15 @@ enable_utf8_console()
 ## CLI
 
 ```bash
-vasl login --user my_name       # رمز پرسیده می‌شود؛ توکن در ~/.config/vasl/credentials.json (۰۶۰۰)
+vasl login --user my_name       # رمز پرسیده می‌شود؛ توکن در keyring سیستم (fallback: ~/.config/vasl/credentials.json با ۰۶۰۰)
+vasl logout
 vasl me
 vasl search "Ye Roozi" --limit 5
-vasl rooms --public
+vasl rooms --public --all
+vasl messages ROOM_ID --limit 30
 vasl send ROOM_ID "سلام"
+vasl upload ./song.mp3
+vasl download URL_OR_FILE_ID --dest out.mp3
 vasl devapi me --key vsk_live_...    # یا VASL_API_KEY
 vasl devapi health --signed          # سطح ۲+
 ```
@@ -655,9 +717,10 @@ python -m pip install -e ".[dev]"
 pytest
 ruff check vasl tests
 ruff format --check vasl tests
+mypy vasl
 ```
 
-**۲۹۱ تست آفلاین:** امضای HMAC با وکتورهای مستند، کپچا با هش‌های محلی، کلاینت‌ها با `FakeSession`، ربات با سوکت جعلی و مسیر realtime بدون وابستگی اختیاری. هیچ اعتبارنامه‌ای لازم نیست و هیچ درخواستی به سرور زده نمی‌شود.
+**۳۱۷ تست آفلاین:** امضای HMAC با وکتورهای مستند، کپچا با هش‌های محلی، کلاینت‌ها با `FakeSession`، ربات با سوکت جعلی و مسیر realtime بدون وابستگی اختیاری. هیچ اعتبارنامه‌ای لازم نیست و هیچ درخواستی به سرور زده نمی‌شود.
 
 تست‌های قرارداد زندهٔ اختیاری در `tests/live/` هستند و به‌صورت پیش‌فرض در CI عمومی skip می‌شوند. فقط read-only و با متغیر محیطی اجرا می‌شوند:
 
@@ -665,6 +728,8 @@ ruff format --check vasl tests
 VASL_LIVE_TESTS=1 VASL_LIVE_TOKEN="$VASL_TOKEN" pytest -m live
 VASL_LIVE_TESTS=1 VASL_LIVE_API_KEY="$VASL_API_KEY" pytest -m live
 ```
+
+همین مجموعه دو تست async read-only هم دارد: `AsyncSessionClient` از مسیر واقعی `httpx.AsyncClient` و `AsyncRealtime` از `socketio.AsyncClient` (اتصال، انتظار برای ready، بستن) استفاده می‌کنند.
 
 هیچ secretی در مخزن ذخیره نمی‌شود؛ workflow اختیاری `live-contract.yml` هم فقط با secrets گیت‌هاب یا اجرای دستی کار می‌کند.
 

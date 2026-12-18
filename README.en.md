@@ -11,9 +11,10 @@
 
 <p align="center">
   <a href="#install"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
-  <a href="https://github.com/TahaPsycho/vasl-lib/releases"><img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8B5CF6?style=flat-square"></a>
+  <a href="https://pypi.org/project/vasl-sdk/"><img alt="PyPI" src="https://img.shields.io/pypi/v/vasl-sdk?style=flat-square&logo=pypi&logoColor=white&label=version"></a>
+  <a href="https://tahapsycho.github.io/vasl-lib/"><img alt="docs" src="https://img.shields.io/badge/docs-GitHub%20Pages-8B5CF6?style=flat-square&logo=readthedocs&logoColor=white"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI passing" src="https://img.shields.io/badge/CI-passing-2EA043?style=flat-square&logo=githubactions&logoColor=white"></a>
-  <a href="#tests-and-development"><img alt="291 tests passing" src="https://img.shields.io/badge/tests-291%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
+  <a href="#tests-and-development"><img alt="315 tests passing" src="https://img.shields.io/badge/tests-317%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
   <a href="#tests-and-development"><img alt="ruff clean" src="https://img.shields.io/badge/lint-ruff%20clean-261230?style=flat-square"></a>
   <a href="#realtime"><img alt="Socket.IO realtime" src="https://img.shields.io/badge/socket.io-realtime-010101?style=flat-square&logo=socketdotio&logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square"></a>
@@ -30,7 +31,7 @@
 </p>
 
 <div align="center">
-  <sub><b>291</b> offline tests · <b>358</b> methods · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
+  <sub><b>317</b> offline tests · <b>358</b> methods · <b>2</b> API surfaces · <b>1</b> required dependency · <b>0</b> credentials needed to test</sub>
 </div>
 
 ```python
@@ -48,7 +49,7 @@ client.send_message("room_id", "hello from vasl-sdk")
 
 | 🚀 Start | 🧰 Reference | 📦 Project |
 |:---|:---|:---|
-| [Install](#install) · [Quick start](#quick-start)<br>[Authentication](#authentication)<br>[Examples](#examples) | [Two API surfaces](#two-api-surfaces)<br>[DevClient](#devclient) · [SessionClient](#sessionclient)<br>[Realtime](#realtime) · [Bots](#bots)<br>[Room moderation](#room-and-channel-moderation)<br>[File uploads](#file-uploads) | [Endpoint map](#endpoint-map)<br>[HMAC signing](#hmac-signing-level-2)<br>[Errors and retries](#errors-retries-and-rate-limits)<br>[Tests and development](#tests-and-development)<br>[Security](#security-and-limitations)<br>[FAQ](#faq) |
+| [Install](#install) · [Quick start](#quick-start)<br>[Authentication](#authentication)<br>[Examples](#examples) | [Two API surfaces](#two-api-surfaces)<br>[DevClient](#devclient) · [SessionClient](#sessionclient)<br>[Realtime](#realtime) · [Async](#async) · [Bots](#bots)<br>[Room moderation](#room-and-channel-moderation)<br>[File uploads](#file-uploads) | [Endpoint map](#endpoint-map)<br>[HMAC signing](#hmac-signing-level-2)<br>[Errors and retries](#errors-retries-and-rate-limits)<br>[Tests and development](#tests-and-development)<br>[Security](#security-and-limitations)<br>[FAQ](#faq) |
 
 ---
 
@@ -66,20 +67,29 @@ client.send_message("room_id", "hello from vasl-sdk")
 ## Install
 
 ```bash
+python -m pip install vasl-sdk                 # lightweight core
+python -m pip install "vasl-sdk[realtime]"     # + socket and bot framework
+python -m pip install "vasl-sdk[cli,async]"    # + keyring and httpx
+```
+
+Or from source:
+
+```bash
 git clone https://github.com/TahaPsycho/vasl-lib.git
 cd vasl-lib
-
-python -m pip install -e .              # lightweight core
-python -m pip install -e ".[realtime]"  # + socket and bot framework
+python -m pip install -e ".[dev]"
 ```
 
 - Python **3.9+**
 - Only required dependency: `requests`
-- Socket and bots: `python-socketio[client]` (optional)
-- Development: `python -m pip install -e ".[dev]"` (pytest + ruff)
+- Socket and bots: `python-socketio[client]` (optional — `[realtime]`)
+- Async clients: `httpx` (optional — `[async]`)
+- Secure CLI token storage: `keyring` (optional — `[cli]`)
+- Development: `python -m pip install -e ".[dev]"` (pytest + ruff + mypy + httpx + keyring + socketio)
+- Full API docs: [tahapsycho.github.io/vasl-lib](https://tahapsycho.github.io/vasl-lib/)
 
 > [!TIP]
-> The command above installs from source. Afterwards both `import vasl` and the `vasl` command are available. On Windows, use `python -m vasl` if the script is not on `PATH`.
+> On Windows, use `python -m vasl` if the `vasl` script is not on `PATH`.
 
 ---
 
@@ -158,7 +168,7 @@ cap_token = solve_captcha()
 | `VASL_API_ORIGIN` / `VASL_WS_URL` | Mirror host or staging environment |
 
 > [!WARNING]
-> A token is a password. Never put one in source control, logs or client-side code. The library stores no credentials itself; only the CLI writes a token to `~/.config/vasl/credentials.json` with `0600` permissions.
+> A token is a password. Never put one in source control, logs or client-side code. The library stores no credentials itself; only the CLI keeps a token in the system keyring and, when no working keyring is available, falls back to `~/.config/vasl/credentials.json` with `0600` permissions.
 
 ---
 
@@ -320,6 +330,34 @@ Voice events (`vc:*`, `rtc:*`) can be consumed, but Opus/RTP media playback and 
 
 ---
 
+## Async
+
+```python
+import asyncio
+from vasl import AsyncSessionClient, AsyncVaslBot
+
+async def main():
+    async with AsyncSessionClient() as client:
+        print(await client.me())
+        async for message in client.iter_messages("room_id"):
+            print(message["_id"])
+
+    bot = AsyncVaslBot(display_name="my_bot", password="...", rooms="auto")
+
+    @bot.command("ping")
+    async def ping(ctx):
+        await ctx.reply("pong")
+
+    await bot.start()
+    await bot.realtime.run_forever()
+
+asyncio.run(main())
+```
+
+`AsyncDevClient` and `AsyncRealtime` follow the same pattern. Common methods run natively on `AsyncTransport` (`httpx.AsyncClient`): profile/social, rooms and roles, sending/editing/reacting, feed/files, music, notifications, uploads, and every `AsyncDevClient` resource namespace (`search`, `vasls`, `music`, `users`, `chat`, `uploads`, `notifications`); rare unported methods stay available as worker-thread coroutines. Like the sync bot, with `display_name` and `password` the bot refreshes an expiring JWT before each realtime connect/reconnect and after a 401 (`refresh_token()`, `token_refresh_margin=60`). Install with `pip install "vasl-sdk[async]"`.
+
+---
+
 ## Bots
 
 ```python
@@ -440,11 +478,31 @@ Full path: `POST /files/presign-upload` → `PUT` to the signed ArvanCloud URL �
 
 For chat GIFs, `upload_gif("cat.gif")` posts the file in the multipart `file` field to `POST /chat/gifs/upload`. `replace_file_media` replaces a post's media through `PUT /files/:id/media`, forwarding the app's body (`mimeType`, `originalName`, `slideIndex`, `reason`/`key`); `replace`/`crop` fail before the request when `key` is missing.
 
-The media pipeline accepts roughly one finalize every three minutes; a `429` means the object reached the CDN but no file record was created (an orphan).
+The media pipeline accepts roughly one finalize every three minutes; a `429` means the object reached the CDN but no file record was created (an orphan). The storage PUT is retried from byte zero on network errors and `408`/`429`/`5xx`, and accepts a progress callback:
+
+```python
+result = client.upload(
+    "song.mp3",
+    progress=lambda sent, total: print(f"{sent}/{total}"),
+    retries=3,
+)
+```
+
+On the async clients (`AsyncSessionClient.upload` and `AsyncDevClient.uploads.upload`) the same call reads the file from disk in chunks inside a worker thread, reports real `progress(sent, total)` updates per chunk, and does not block the event loop.
 
 On the developer API the contract is now snake_case: presign takes `mime_type`/`file_size`, answers `data.upload.url` plus `data.storage_key`, and finalize takes `storage_key` (with optional `name`/`tags`). `api.uploads.upload(..., name=..., tags=[...])` sends that shape and falls back to camelCase if a deployment rejects it. With the `upload.batch` grant, `api.uploads.batch([...])` handles up to 50 files per call.
 
 ---
+
+## What's new in 0.3.0
+
+- **Async SDK:** `AsyncSessionClient`, `AsyncDevClient`, `AsyncRealtime` and `AsyncVaslBot` built on `httpx.AsyncClient` (`pip install "vasl-sdk[async]"`). Common methods (login, auth, profile/social, rooms, chat, feed/files, music, notifications, uploads, pagination, and all `AsyncDevClient` resource namespaces) are natively async on `httpx`; rare unported methods remain worker-thread coroutines.
+- **Typed payloads:** `vasl.types` provides `TypedDict` shapes for users, rooms, messages, files, tracks, vasls, playlists, comments, sessions, notifications, upload/quota/limit responses, realtime events and socket ACKs, plus `JsonDict` for generic endpoints. Every public method on `SessionClient`, `DevClient` and the native async clients has an explicit return type (no bare `Any`); `Realtime.on()`/`AsyncRealtime.on()` type common event handlers and `mypy vasl` runs in CI.
+- **Pagination helpers:** `SessionClient.paginate()`, `iter_rooms()` and `iter_messages()`.
+- **Resilient uploads:** retrying storage PUT, `progress(sent, total)` callback and `retries=` on both clients' upload methods.
+- **Better CLI:** `upload`, `download`, `messages`, `logout` and `rooms --all`; tokens stored in the system keyring with the 0600 file fallback.
+- **Type checking:** `mypy` config and a CI/publish step check the `vasl` package with `check_untyped_defs = true`.
+- **Release and docs:** PyPI Trusted Publishing workflow, MkDocs + mkdocstrings site on GitHub Pages, changelog and a single version source (`0.3.0`).
 
 ## What's new in 0.2.0
 
@@ -613,11 +671,15 @@ enable_utf8_console()
 ## CLI
 
 ```bash
-vasl login --user my_name       # prompts for the password; token saved to ~/.config/vasl/credentials.json (0600)
+vasl login --user my_name       # prompts for the password; token saved to the system keyring (fallback: ~/.config/vasl/credentials.json, 0600)
+vasl logout
 vasl me
 vasl search "Ye Roozi" --limit 5
-vasl rooms --public
+vasl rooms --public --all
+vasl messages ROOM_ID --limit 30
 vasl send ROOM_ID "hello"
+vasl upload ./song.mp3
+vasl download URL_OR_FILE_ID --dest out.mp3
 vasl devapi me --key vsk_live_...    # or VASL_API_KEY
 vasl devapi health --signed          # level 2+
 ```
@@ -632,9 +694,10 @@ python -m pip install -e ".[dev]"
 pytest
 ruff check vasl tests
 ruff format --check vasl tests
+mypy vasl
 ```
 
-**291 offline tests:** HMAC signing against fixed test vectors, captcha hashing locally, clients through `FakeSession`, the bot through a fake socket, and the realtime path without the optional dependency. No credentials are required and no request reaches the network.
+**317 offline tests:** HMAC signing against fixed test vectors, captcha hashing locally, clients through `FakeSession`, the bot through a fake socket, and the realtime path without the optional dependency. No credentials are required and no request reaches the network.
 
 Opt-in live contract tests live in `tests/live/` and are skipped by default in public CI. They are read-only and run only with environment variables:
 
@@ -642,6 +705,8 @@ Opt-in live contract tests live in `tests/live/` and are skipped by default in p
 VASL_LIVE_TESTS=1 VASL_LIVE_TOKEN="$VASL_TOKEN" pytest -m live
 VASL_LIVE_TESTS=1 VASL_LIVE_API_KEY="$VASL_API_KEY" pytest -m live
 ```
+
+The same suite also runs read-only async checks: `AsyncSessionClient` through the real `httpx.AsyncClient` and `AsyncRealtime` through `socketio.AsyncClient` (connect, wait for ready, close).
 
 No secret is stored in the repository; the optional `live-contract.yml` workflow runs only with GitHub secrets or a manual dispatch.
 

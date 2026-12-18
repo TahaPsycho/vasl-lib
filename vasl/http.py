@@ -483,34 +483,101 @@ def put_object(
     *,
     timeout: float = 120.0,
     session: Any = None,
+    retries: int = 3,
+    backoff: float = 0.5,
+    chunk_size: int = 262144,
+    progress: Optional[Callable[[int, int], Any]] = None,
 ) -> int:
-    """PUT bytes to a presigned storage URL (no auth header — the URL carries it)."""
+    """PUT bytes to a presigned storage URL (no auth header — the URL carries it).
 
+    Retries transient failures (network errors, ``408``, ``429`` and ``5xx``)
+    from byte zero. When ``progress`` is given it is called as
+    ``progress(bytes_sent, total_bytes)`` while the body streams in
+    ``chunk_size`` pieces, and once with the final totals after success.
+    """
+
+    total = len(data)
     owns_session = session is None
     sender = session if session is not None else requests.Session()
-    try:
+    attempts = max(1, int(retries) + 1)
+    headers = {"Content-Type": content_type}
+    streamed = progress is not None and total > 0
+    if streamed:
+        headers["Content-Length"] = str(total)
+
+    def body():
+        sent = 0
+        for start in range(0, total, max(1, int(chunk_size))):
+            chunk = data[start : start + max(1, int(chunk_size))]
+            sent += len(chunk)
+            if progress is not None:
+                progress(sent, total)
+            yield chunk
+
+    def retry_delay(response: Any, attempt: int) -> float:
+        header = None
+        response_headers = getattr(response, "headers", {}) or {}
         try:
-            response = sender.put(
-                upload_url,
-                data=data,
-                headers={"Content-Type": content_type},
-                timeout=timeout,
-            )
-        except requests.RequestException as exc:
-            raise TransportError(f"upload failed: {type(exc).__name__}: {exc}") from exc
-        status = int(getattr(response, "status_code", 0) or 0)
-        if status >= 400:
-            text = ""
+            for key, value in response_headers.items():
+                if str(key).lower() == "retry-after":
+                    header = value
+                    break
+        except AttributeError:  # pragma: no cover - exotic mapping
+            pass
+        if header:
             try:
-                text = (response.text or "")[:300]
-            except Exception:  # pragma: no cover - defensive
+                return max(0.0, min(float(header), 30.0))
+            except (TypeError, ValueError):
                 pass
-            raise APIError(
-                f"storage rejected the upload (HTTP {status})"
-                + (f": {text}" if text else ""),
-                status=status,
-            )
-        return status
+        delay = max(0.0, backoff) * (2**attempt)
+        return delay + random.uniform(0.0, delay * 0.25) if delay else 0.0
+
+    try:
+        for attempt in range(attempts):
+            if progress is not None:
+                progress(0, total)
+            try:
+                response = sender.put(
+                    upload_url,
+                    data=(body() if streamed else data),
+                    headers=dict(headers),
+                    timeout=timeout,
+                )
+            except requests.RequestException as exc:
+                if attempt + 1 >= attempts:
+                    raise TransportError(
+                        f"upload failed: {type(exc).__name__}: {exc}"
+                    ) from exc
+                delay = retry_delay(None, attempt)
+                if delay:
+                    time.sleep(delay)
+                continue
+            status = int(getattr(response, "status_code", 0) or 0)
+            if status in _RETRY_STATUS and attempt + 1 < attempts:
+                delay = retry_delay(response, attempt)
+                close = getattr(response, "close", None)
+                if callable(close):
+                    close()
+                if delay:
+                    time.sleep(delay)
+                continue
+            if status >= 400:
+                text = ""
+                try:
+                    text = (response.text or "")[:300]
+                except Exception:  # pragma: no cover - defensive
+                    pass
+                raise APIError(
+                    f"storage rejected the upload (HTTP {status})"
+                    + (f": {text}" if text else ""),
+                    status=status,
+                )
+            if progress is not None:
+                progress(total, total)
+            return status
+        raise TransportError(
+            "upload failed"
+        )  # pragma: no cover - loop returns or raises
     finally:
         # A temporary session must not leak its connection pool.
         if owns_session:

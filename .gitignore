@@ -14,6 +14,7 @@ env/
 .env.*
 !/.env.example
 downloads/
+site/
 .DS_Store
 Thumbs.db
 *.log

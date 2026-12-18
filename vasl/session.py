@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import io
 import os
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterator, List, Optional, Union, cast
 from urllib.parse import urlencode, urlsplit
 
 import requests
@@ -36,6 +36,14 @@ from .config import API_ORIGIN, CAPTCHA_BASE, CDN_BASE, SESSION_API_BASE
 from .errors import APIError, AuthenticationError, TransportError
 from .http import BearerAuth, Transport
 from .signing import quote_segment
+from .types import (
+    AuthLoginDict,
+    AuthSessionDict,
+    JsonDict,
+    MessageDict,
+    RoomDict,
+    SessionDict,
+)
 from .utils import extract_items, jwt_claims
 
 __all__ = ["SessionClient"]
@@ -148,7 +156,7 @@ class SessionClient(
         cap_token: Optional[str] = None,
         solve_captcha: bool = True,
         workers: Optional[int] = None,
-    ) -> Dict[str, Any]:
+    ) -> AuthLoginDict:
         """Log in and store the session JWT on this client.
 
         The server may answer ``CAPTCHA_REQUIRED``; unless ``solve_captcha`` is
@@ -177,7 +185,9 @@ class SessionClient(
                 "login response did not contain a token", payload=payload
             )
         self.set_token(token)
-        return payload if isinstance(payload, dict) else {"token": token}
+        return cast(
+            AuthLoginDict, payload if isinstance(payload, dict) else {"token": token}
+        )
 
     def register(
         self,
@@ -187,7 +197,7 @@ class SessionClient(
         referral_code: Optional[str] = None,
         cap_token: Optional[str] = None,
         workers: Optional[int] = None,
-    ) -> Dict[str, Any]:
+    ) -> AuthLoginDict:
         """Create an account (captcha solved locally) and store the token."""
 
         body: Dict[str, Any] = {"displayName": display_name, "password": password}
@@ -202,7 +212,7 @@ class SessionClient(
         token = self._extract_token(payload)
         if token:
             self.set_token(token)
-        return payload if isinstance(payload, dict) else {}
+        return cast(AuthLoginDict, payload) if isinstance(payload, dict) else {}
 
     @staticmethod
     def _extract_token(payload: Any) -> Optional[str]:
@@ -215,7 +225,7 @@ class SessionClient(
                 token = inner.get("token") or inner.get("accessToken")
         return str(token) if token else None
 
-    def auth_session(self) -> Any:
+    def auth_session(self) -> AuthSessionDict:
         """``GET /auth/session`` — cheap token validity check."""
 
         return self.transport.get("/auth/session")
@@ -236,11 +246,11 @@ class SessionClient(
             return False
         return True
 
-    def sessions(self) -> List[Any]:
+    def sessions(self) -> List[SessionDict]:
         payload = self.transport.get("/auth/sessions")
         return extract_items(payload, "sessions")
 
-    def revoke_session(self, session_id: str) -> Any:
+    def revoke_session(self, session_id: str) -> JsonDict:
         return self.transport.delete(f"/auth/sessions/{quote_segment(session_id)}")
 
     def change_password(
@@ -250,7 +260,7 @@ class SessionClient(
         *,
         sign_out_others: bool = True,
         old_password: Optional[str] = None,
-    ) -> Any:
+    ) -> JsonDict:
         """Change the account password (``PUT /user/profile/password``).
 
         The app sends ``currentPassword`` only when it is non-empty and always
@@ -332,7 +342,7 @@ class SessionClient(
         *,
         chunk_size: int = 65536,
         timeout: float = 120.0,
-    ) -> Any:
+    ) -> Union[str, bytes]:
         """Download a URL (adds the session token only for the API origin).
 
         Returns the destination path when ``dest`` is given, else the bytes.
@@ -401,6 +411,83 @@ class SessionClient(
         api_origin = (api.scheme.lower(), api.netloc.lower())
         target_origin = (target.scheme.lower(), target.netloc.lower())
         return bool(api_origin[0] and api_origin[1]) and api_origin == target_origin
+
+    # -- pagination --------------------------------------------------------
+
+    def paginate(
+        self,
+        path: str,
+        *,
+        params: Optional[Dict[str, Any]] = None,
+        items_key: Optional[str] = None,
+        limit: int = 50,
+        max_pages: int = 100,
+        cursor: str = "offset",
+    ) -> Iterator[JsonDict]:
+        """Iterate any list endpoint page by page with ``offset``/``limit``.
+
+        Mirrors :meth:`vasl.devapi.DevClient.paginate` for the session API.
+        Stops when a page is empty or shorter than the server's effective page
+        size, or after ``max_pages``. Break out of the loop to stop early.
+        """
+
+        offset = 0
+        effective_limit: Optional[int] = None
+        for _ in range(max(1, int(max_pages))):
+            query = dict(params or {})
+            query.setdefault("limit", limit)
+            query[cursor] = offset
+            payload = self.transport.get(path, params=query)
+            items = extract_items(payload, *([items_key] if items_key else []))
+            if not items:
+                return
+            for item in items:
+                yield item
+            if effective_limit is None:
+                effective_limit = max(1, min(max(1, int(limit)), len(items)))
+            if len(items) < effective_limit:
+                return
+            offset += len(items)
+
+    def iter_rooms(
+        self,
+        *,
+        public: bool = False,
+        limit: int = 50,
+        max_pages: int = 100,
+        **params: Any,
+    ) -> Iterator[RoomDict]:
+        """Yield all rooms page by page (``public=True`` for public rooms)."""
+
+        path = "/chat/rooms/public" if public else "/chat/rooms"
+        for item in self.paginate(
+            path,
+            params=params,
+            items_key="rooms",
+            limit=limit,
+            max_pages=max_pages,
+        ):
+            yield cast(RoomDict, item)
+
+    def iter_messages(
+        self,
+        room_id: str,
+        *,
+        limit: int = 50,
+        max_pages: int = 100,
+        **params: Any,
+    ) -> Iterator[MessageDict]:
+        """Yield a room's messages page by page from ``messages-init``."""
+
+        room = quote_segment(self._require_ref(room_id, "room_id"))
+        for item in self.paginate(
+            f"/chat/rooms/{room}/messages-init",
+            params=params,
+            items_key="messages",
+            limit=limit,
+            max_pages=max_pages,
+        ):
+            yield cast(MessageDict, item)
 
     # -- chat --------------------------------------------------------------
 

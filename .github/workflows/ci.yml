@@ -33,6 +33,9 @@ jobs:
       - name: pyflakes
         run: python -m pyflakes vasl tests
 
+      - name: mypy
+        run: python -m mypy vasl
+
       - name: ruff check
         run: python -m ruff check vasl tests
 

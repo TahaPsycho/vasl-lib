@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Optional
+
+from .types import UploadResultDict
 
 __all__ = ["UploadResult"]
 
@@ -33,7 +35,7 @@ class UploadResult:
     def id(self) -> Optional[str]:
         return self.file_id
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> UploadResultDict:
         return {
             "file_id": self.file_id,
             "public_url": self.public_url,

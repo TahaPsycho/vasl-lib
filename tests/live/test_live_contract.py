@@ -12,11 +12,12 @@ are never printed or stored in the repository.
 
 from __future__ import annotations
 
+import asyncio
 import os
 
 import pytest
 
-from vasl import DevClient, SessionClient
+from vasl import AsyncRealtime, AsyncSessionClient, DevClient, SessionClient
 
 LIVE = os.environ.get("VASL_LIVE_TESTS", "").strip().lower() in {
     "1",
@@ -40,6 +41,13 @@ def _env(*names):
         if value:
             return value
     pytest.skip(f"missing credentials: set {' or '.join(names)}")
+
+
+def _assert_profile(profile):
+    assert isinstance(profile, dict), "profile must answer a JSON object"
+    assert any(
+        key in profile for key in ("displayName", "username", "userId", "_id", "id")
+    ), "profile lost its identity fields"
 
 
 @pytest.fixture(scope="module")
@@ -77,8 +85,33 @@ def test_session_token_is_accepted(session_client):
 
 
 def test_session_profile_contract(session_client):
-    profile = session_client.me()
-    assert isinstance(profile, dict), "profile must answer a JSON object"
-    assert any(
-        key in profile for key in ("displayName", "username", "userId", "_id", "id")
-    ), "profile lost its identity fields"
+    _assert_profile(session_client.me())
+
+
+def test_async_session_live_contract():
+    """Real ``httpx.AsyncClient`` path: read-only auth check and profile."""
+
+    pytest.importorskip("httpx")
+    token = _env("VASL_LIVE_TOKEN", "VASL_TOKEN")
+
+    async def run():
+        async with AsyncSessionClient(token, retries=1, min_interval=0.5) as client:
+            payload = await client.auth_session()
+            assert isinstance(payload, dict), "auth/session must answer a JSON object"
+            _assert_profile(await client.me())
+
+    asyncio.run(run())
+
+
+def test_async_realtime_live_connect():
+    """Real ``socketio.AsyncClient`` path: connect, wait for ready, close."""
+
+    pytest.importorskip("socketio")
+    token = _env("VASL_LIVE_TOKEN", "VASL_TOKEN")
+
+    async def run():
+        async with AsyncRealtime(token, connect_timeout=20.0, send_gap=0.5) as rt:
+            assert rt.connected, "socket must report connected"
+            assert rt.sid, "connect must assign a socket id"
+
+    asyncio.run(run())

@@ -30,6 +30,26 @@ from .errors import AuthenticationError
 from .http import BearerAuth, SignedAuth, Transport
 from .models import UploadResult
 from .signing import quote_segment
+from .types import (
+    AckDict,
+    CommentDict,
+    DevHealthDict,
+    DevLimitsDict,
+    DevMeDict,
+    JsonDict,
+    MessageDict,
+    NotificationDict,
+    PlaylistDict,
+    RoomDict,
+    TrackDict,
+    UnseenCountDict,
+    UploadBatchDict,
+    UploadFinalizeDict,
+    UploadPresignDict,
+    UploadQuotaDict,
+    UserDict,
+    VaslDict,
+)
 from .uploads import upload_file
 from .utils import clean_params, extract_items
 
@@ -87,32 +107,32 @@ class SearchResource(_Resource):
         payload = self._client._get(f"/search/{kind}", params=clean_params(params))
         return extract_items(payload, kind)
 
-    def tracks(self, **params: Any) -> List[Any]:
+    def tracks(self, **params: Any) -> List[TrackDict]:
         """``GET /search/tracks`` (scope ``search.read``)."""
 
         return self._search("tracks", **params)
 
-    def vasls(self, **params: Any) -> List[Any]:
+    def vasls(self, **params: Any) -> List[VaslDict]:
         """``GET /search/vasls`` (scope ``search.read``)."""
 
         return self._search("vasls", **params)
 
-    def users(self, **params: Any) -> List[Any]:
+    def users(self, **params: Any) -> List[UserDict]:
         """``GET /search/users`` (scope ``search.read``)."""
 
         return self._search("users", **params)
 
-    def rooms(self, **params: Any) -> List[Any]:
+    def rooms(self, **params: Any) -> List[RoomDict]:
         """``GET /search/rooms`` (scope ``search.read``)."""
 
         return self._search("rooms", **params)
 
-    def playlists(self, **params: Any) -> List[Any]:
+    def playlists(self, **params: Any) -> List[PlaylistDict]:
         """``GET /search/playlists`` (scope ``search.read``)."""
 
         return self._search("playlists", **params)
 
-    def export(self, **params: Any) -> Any:
+    def export(self, **params: Any) -> JsonDict:
         """``GET /search/export`` (special ``search.export`` grant)."""
 
         return self._client._get("/search/export", params=clean_params(params))
@@ -121,39 +141,39 @@ class SearchResource(_Resource):
 class VaslsResource(_Resource):
     """``/vasls`` — posts ("vasls"), votes, comments, re-vasls and the feed."""
 
-    def list(self, **params: Any) -> List[Any]:
+    def list(self, **params: Any) -> List[VaslDict]:
         """``GET /vasls`` (scope ``vasls.read``)."""
 
         return extract_items(
             self._client._get("/vasls", params=clean_params(params)), "vasls"
         )
 
-    def get(self, vasl_id: str) -> Any:
+    def get(self, vasl_id: str) -> VaslDict:
         """``GET /vasls/:id`` (scope ``vasls.read``)."""
 
         return self._client._get(f"/vasls/{quote_segment(vasl_id)}")
 
-    def like(self, vasl_id: str) -> Any:
+    def like(self, vasl_id: str) -> JsonDict:
         """Toggle a like (``POST``, scope ``vasls.write``)."""
 
         return self._client._post(f"/vasls/{quote_segment(vasl_id)}/like", json_body={})
 
-    def unlike(self, vasl_id: str) -> Any:
+    def unlike(self, vasl_id: str) -> JsonDict:
         """Cancel a like (idempotent ``DELETE``)."""
 
         return self._client._delete(f"/vasls/{quote_segment(vasl_id)}/like")
 
-    def upvote(self, vasl_id: str) -> Any:
+    def upvote(self, vasl_id: str) -> JsonDict:
         return self._client._post(
             f"/vasls/{quote_segment(vasl_id)}/upvote", json_body={}
         )
 
-    def downvote(self, vasl_id: str) -> Any:
+    def downvote(self, vasl_id: str) -> JsonDict:
         return self._client._post(
             f"/vasls/{quote_segment(vasl_id)}/downvote", json_body={}
         )
 
-    def comments(self, vasl_id: str, **params: Any) -> List[Any]:
+    def comments(self, vasl_id: str, **params: Any) -> List[CommentDict]:
         """``GET /vasls/:id/comments`` (scope ``vasls.read``)."""
 
         payload = self._client._get(
@@ -162,7 +182,7 @@ class VaslsResource(_Resource):
         )
         return extract_items(payload, "comments")
 
-    def comment(self, vasl_id: str, text: str, **extra: Any) -> Any:
+    def comment(self, vasl_id: str, text: str, **extra: Any) -> JsonDict:
         """``POST /vasls/:id/comments`` with ``{"content": text}``."""
 
         body = {**extra, "content": text}
@@ -170,14 +190,14 @@ class VaslsResource(_Resource):
             f"/vasls/{quote_segment(vasl_id)}/comments", json_body=body
         )
 
-    def revasls(self, vasl_id: str, **params: Any) -> List[Any]:
+    def revasls(self, vasl_id: str, **params: Any) -> List[VaslDict]:
         payload = self._client._get(
             f"/vasls/{quote_segment(vasl_id)}/revasls",
             params=clean_params(params),
         )
         return extract_items(payload, "vasls")
 
-    def feed(self, **params: Any) -> List[Any]:
+    def feed(self, **params: Any) -> List[VaslDict]:
         """``GET /feed`` (scope ``feed.read``)."""
 
         return extract_items(
@@ -188,88 +208,88 @@ class VaslsResource(_Resource):
 class MusicResource(_Resource):
     """``/music`` — catalogue, lyrics, likes, play events and playlists."""
 
-    def track(self, track_id: str) -> Any:
+    def track(self, track_id: str) -> TrackDict:
         return self._client._get(f"/music/tracks/{quote_segment(track_id)}")
 
-    def lyrics(self, track_id: str) -> Any:
+    def lyrics(self, track_id: str) -> JsonDict:
         return self._client._get(f"/music/tracks/{quote_segment(track_id)}/lyrics")
 
-    def similar(self, track_id: str, **params: Any) -> List[Any]:
+    def similar(self, track_id: str, **params: Any) -> List[TrackDict]:
         payload = self._client._get(
             f"/music/tracks/{quote_segment(track_id)}/similar",
             params=clean_params(params),
         )
         return extract_items(payload, "tracks")
 
-    def lyrics_bulk(self, track_ids: Iterable[str]) -> Any:
+    def lyrics_bulk(self, track_ids: Iterable[str]) -> JsonDict:
         """``GET /music/lyrics/bulk`` (special ``music.lyrics_bulk`` grant)."""
 
         return self._client._get(
             "/music/lyrics/bulk", params={"ids": ",".join(_id_list(track_ids))}
         )
 
-    def artist(self, name: str) -> Any:
+    def artist(self, name: str) -> JsonDict:
         return self._client._get(f"/music/artists/{quote_segment(name)}")
 
-    def album(self, name: str) -> Any:
+    def album(self, name: str) -> JsonDict:
         return self._client._get(f"/music/albums/{quote_segment(name)}")
 
-    def genres(self) -> List[Any]:
+    def genres(self) -> List[str]:
         return extract_items(self._client._get("/music/genres"), "genres")
 
-    def liked(self, **params: Any) -> List[Any]:
+    def liked(self, **params: Any) -> List[TrackDict]:
         return extract_items(
             self._client._get("/music/liked", params=clean_params(params)), "tracks"
         )
 
-    def like(self, track_id: str) -> Any:
+    def like(self, track_id: str) -> JsonDict:
         return self._client._post(
             f"/music/liked/{quote_segment(track_id)}", json_body={}
         )
 
-    def unlike(self, track_id: str) -> Any:
+    def unlike(self, track_id: str) -> JsonDict:
         return self._client._delete(f"/music/liked/{quote_segment(track_id)}")
 
-    def play_event(self, track_id: str, **payload: Any) -> Any:
+    def play_event(self, track_id: str, **payload: Any) -> JsonDict:
         body = {**payload, "trackId": track_id}
         return self._client._post("/music/play-events", json_body=body)
 
     # -- playlists ---------------------------------------------------------
 
-    def playlists(self, **params: Any) -> List[Any]:
+    def playlists(self, **params: Any) -> List[PlaylistDict]:
         return extract_items(
             self._client._get("/music/playlists", params=clean_params(params)),
             "playlists",
         )
 
-    def playlist(self, playlist_id: str) -> Any:
+    def playlist(self, playlist_id: str) -> PlaylistDict:
         return self._client._get(f"/music/playlists/{quote_segment(playlist_id)}")
 
-    def create_playlist(self, name: str, **extra: Any) -> Any:
+    def create_playlist(self, name: str, **extra: Any) -> JsonDict:
         body = {**extra, "name": name}
         return self._client._post("/music/playlists", json_body=body)
 
-    def update_playlist(self, playlist_id: str, **fields: Any) -> Any:
+    def update_playlist(self, playlist_id: str, **fields: Any) -> JsonDict:
         return self._client._patch(
             f"/music/playlists/{quote_segment(playlist_id)}", json_body=fields
         )
 
-    def delete_playlist(self, playlist_id: str) -> Any:
+    def delete_playlist(self, playlist_id: str) -> JsonDict:
         return self._client._delete(f"/music/playlists/{quote_segment(playlist_id)}")
 
-    def playlist_tracks(self, playlist_id: str) -> List[Any]:
+    def playlist_tracks(self, playlist_id: str) -> List[TrackDict]:
         return extract_items(
             self._client._get(f"/music/playlists/{quote_segment(playlist_id)}/tracks"),
             "tracks",
         )
 
-    def add_track(self, playlist_id: str, track_id: str, **extra: Any) -> Any:
+    def add_track(self, playlist_id: str, track_id: str, **extra: Any) -> JsonDict:
         body = {**extra, "trackId": track_id}
         return self._client._post(
             f"/music/playlists/{quote_segment(playlist_id)}/tracks", json_body=body
         )
 
-    def remove_track(self, playlist_id: str, track_id: str) -> Any:
+    def remove_track(self, playlist_id: str, track_id: str) -> JsonDict:
         return self._client._delete(
             f"/music/playlists/{quote_segment(playlist_id)}/tracks/"
             f"{quote_segment(track_id)}"
@@ -279,26 +299,26 @@ class MusicResource(_Resource):
 class UsersResource(_Resource):
     """``/users`` — own profile, public profiles, vpoints and follow graph."""
 
-    def me(self) -> Any:
+    def me(self) -> UserDict:
         return self._client._get("/users/me")
 
-    def update_me(self, **fields: Any) -> Any:
+    def update_me(self, **fields: Any) -> JsonDict:
         """``PATCH /users/me`` — only ``bio`` and ``telegram`` are writable."""
 
         return self._client._patch("/users/me", json_body=fields)
 
-    def vpoints(self) -> Any:
+    def vpoints(self) -> JsonDict:
         return self._client._get("/users/me/vpoints")
 
-    def blocked(self) -> List[Any]:
+    def blocked(self) -> List[JsonDict]:
         return extract_items(self._client._get("/users/me/blocked"), "users")
 
-    def get(self, identifier: str) -> Any:
+    def get(self, identifier: str) -> UserDict:
         """Look a user up by id or display name."""
 
         return self._client._get(f"/users/{quote_segment(identifier)}")
 
-    def vasls(self, user_id: str, **params: Any) -> List[Any]:
+    def vasls(self, user_id: str, **params: Any) -> List[VaslDict]:
         return extract_items(
             self._client._get(
                 f"/users/{quote_segment(user_id)}/vasls",
@@ -307,7 +327,7 @@ class UsersResource(_Resource):
             "vasls",
         )
 
-    def vaslers(self, user_id: str, **params: Any) -> List[Any]:
+    def vaslers(self, user_id: str, **params: Any) -> List[UserDict]:
         return extract_items(
             self._client._get(
                 f"/users/{quote_segment(user_id)}/vaslers",
@@ -316,7 +336,7 @@ class UsersResource(_Resource):
             "users",
         )
 
-    def vasling(self, user_id: str, **params: Any) -> List[Any]:
+    def vasling(self, user_id: str, **params: Any) -> List[UserDict]:
         return extract_items(
             self._client._get(
                 f"/users/{quote_segment(user_id)}/vasling",
@@ -325,14 +345,14 @@ class UsersResource(_Resource):
             "users",
         )
 
-    def vasler(self, user_id: str) -> Any:
+    def vasler(self, user_id: str) -> JsonDict:
         """Follow a user (``social.write``)."""
 
         return self._client._post(
             f"/users/{quote_segment(user_id)}/vasler", json_body={}
         )
 
-    def unvasler(self, user_id: str) -> Any:
+    def unvasler(self, user_id: str) -> JsonDict:
         """Unfollow a user (``social.write``)."""
 
         return self._client._delete(f"/users/{quote_segment(user_id)}/vasler")
@@ -341,16 +361,16 @@ class UsersResource(_Resource):
 class ChatResource(_Resource):
     """``/chat`` — rooms and bot messages (``chat.bot`` scope required to send)."""
 
-    def rooms(self, public: bool = False, **params: Any) -> List[Any]:
+    def rooms(self, public: bool = False, **params: Any) -> List[RoomDict]:
         path = "/chat/rooms/public" if public else "/chat/rooms"
         return extract_items(
             self._client._get(path, params=clean_params(params)), "rooms"
         )
 
-    def room(self, room_id: str) -> Any:
+    def room(self, room_id: str) -> RoomDict:
         return self._client._get(f"/chat/rooms/{quote_segment(room_id)}")
 
-    def members(self, room_id: str, **params: Any) -> List[Any]:
+    def members(self, room_id: str, **params: Any) -> List[UserDict]:
         return extract_items(
             self._client._get(
                 f"/chat/rooms/{quote_segment(room_id)}/members",
@@ -359,7 +379,7 @@ class ChatResource(_Resource):
             "members",
         )
 
-    def messages(self, room_id: str, **params: Any) -> List[Any]:
+    def messages(self, room_id: str, **params: Any) -> List[MessageDict]:
         return extract_items(
             self._client._get(
                 f"/chat/rooms/{quote_segment(room_id)}/messages",
@@ -368,7 +388,7 @@ class ChatResource(_Resource):
             "messages",
         )
 
-    def send(self, room_id: str, content: str, **extra: Any) -> Any:
+    def send(self, room_id: str, content: str, **extra: Any) -> MessageDict:
         """``POST /chat/rooms/:id/messages`` — REST bot message (no realtime ACK)."""
 
         body = {**extra, "content": content}
@@ -384,10 +404,12 @@ class UploadsResource(_Resource):
     upload still costs the daily allowance.
     """
 
-    def quota(self) -> Any:
+    def quota(self) -> UploadQuotaDict:
         return self._client._get("/uploads/quota")
 
-    def presign(self, filename: str, mime_type: str, file_size: int) -> Any:
+    def presign(
+        self, filename: str, mime_type: str, file_size: int
+    ) -> UploadPresignDict:
         """Reserve quota and get an upload URL (documented snake_case body)."""
 
         return self._client._post(
@@ -399,13 +421,13 @@ class UploadsResource(_Resource):
             },
         )
 
-    def finalize(self, key: str, **fields: Any) -> Any:
+    def finalize(self, key: str, **fields: Any) -> UploadFinalizeDict:
         """Turn a stored object into a file record (``storage_key`` body)."""
 
         body: Dict[str, Any] = {**fields, "storage_key": key}
         return self._client._post("/uploads/finalize", json_body=body)
 
-    def batch(self, files: Iterable[Dict[str, Any]], **extra: Any) -> Any:
+    def batch(self, files: Iterable[Dict[str, Any]], **extra: Any) -> UploadBatchDict:
         """``POST /uploads/batch`` — up to 50 entries in one call.
 
         Requires the ``upload.batch`` grant. Each entry carries its own
@@ -426,6 +448,8 @@ class UploadsResource(_Resource):
         mime_type: Optional[str] = None,
         name: Optional[str] = None,
         tags: Optional[Iterable[str]] = None,
+        progress: Optional[Callable[[int, int], Any]] = None,
+        retries: int = 3,
         **finalize_fields: Any,
     ) -> UploadResult:
         """Full cycle: presign → PUT to storage → finalize.
@@ -450,22 +474,24 @@ class UploadsResource(_Resource):
             mime_type=mime_type,
             snake_case=True,
             metadata=metadata,
+            progress=progress,
+            retries=retries,
         )
 
 
 class NotificationsResource(_Resource):
     """``/notifications`` — read and mark seen."""
 
-    def list(self, **params: Any) -> List[Any]:
+    def list(self, **params: Any) -> List[NotificationDict]:
         return extract_items(
             self._client._get("/notifications", params=clean_params(params)),
             "notifications",
         )
 
-    def unseen_count(self) -> Any:
+    def unseen_count(self) -> UnseenCountDict:
         return self._client._get("/notifications/unseen-count")
 
-    def mark_seen(self, ids: Optional[Iterable[str]] = None) -> Any:
+    def mark_seen(self, ids: Optional[Iterable[str]] = None) -> AckDict:
         body: Dict[str, Any] = {"ids": _id_list(ids)} if ids is not None else {}
         return self._client._post("/notifications/mark-seen", json_body=body)
 
@@ -559,7 +585,7 @@ class DevClient:
         limit: int = 50,
         max_pages: int = 100,
         cursor: str = "offset",
-    ) -> Iterator[Any]:
+    ) -> Iterator[JsonDict]:
         """Iterate a list endpoint page by page.
 
         Uses ``offset`` + ``limit`` by default because the API documents
@@ -589,17 +615,17 @@ class DevClient:
 
     # -- meta --------------------------------------------------------------
 
-    def me(self) -> Any:
+    def me(self) -> DevMeDict:
         """``GET /v1/me`` — level, scopes, grants and remaining quota."""
 
         return self._get("/me")
 
-    def limits(self) -> Any:
+    def limits(self) -> DevLimitsDict:
         """``GET /v1/meta/limits``."""
 
         return self._get("/meta/limits")
 
-    def health(self) -> Any:
+    def health(self) -> DevHealthDict:
         """``GET /v1/meta/health``."""
 
         return self._get("/meta/health")

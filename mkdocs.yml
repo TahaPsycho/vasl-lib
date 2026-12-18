@@ -1,0 +1,76 @@
+site_name: vasl-sdk
+site_description: Python client for vasl.social
+site_url: https://tahapsycho.github.io/vasl-lib/
+repo_url: https://github.com/TahaPsycho/vasl-lib
+repo_name: TahaPsycho/vasl-lib
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.sections
+    - navigation.expand
+    - content.code.copy
+    - search.suggest
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+nav:
+  - Home: index.md
+  - Installation: install.md
+  - Quick start: quickstart.md
+  - API reference:
+      - Overview: api/index.md
+      - SessionClient: api/session.md
+      - DevClient: api/devapi.md
+      - Realtime: api/realtime.md
+      - VaslBot: api/bot.md
+      - Models and types: api/models.md
+      - Errors: api/errors.md
+      - HTTP transport: api/http.md
+      - Utilities: api/utils.md
+      - Async clients: api/async.md
+  - CLI: cli.md
+  - Changelog: changelog.md
+  - Release checklist: release.md
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            show_source: true
+            show_root_heading: true
+            show_signature_annotations: true
+            separate_signature: true
+            members_order: source
+            docstring_style: sphinx
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true

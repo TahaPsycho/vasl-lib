@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vasl-sdk"
-version = "0.2.0"
+version = "0.3.0"
 description = "Python client for vasl.social: official developer API (/api/v1), session API and realtime socket"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -21,12 +21,24 @@ dependencies = ["requests>=2.28"]
 
 [project.optional-dependencies]
 realtime = ["python-socketio[client]>=5.10"]
-dev = ["pytest>=7", "python-socketio[client]>=5.10", "ruff>=0.8"]
+async = ["httpx>=0.27"]
+cli = ["keyring>=24"]
+docs = ["mkdocs>=1.5", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.24"]
+dev = [
+    "pytest>=7",
+    "python-socketio[client]>=5.10",
+    "httpx>=0.27",
+    "keyring>=24",
+    "ruff>=0.8",
+    "mypy>=1.8",
+]
 
 [project.urls]
 Homepage = "https://github.com/TahaPsycho/vasl-lib"
+Documentation = "https://tahapsycho.github.io/vasl-lib/"
 Repository = "https://github.com/TahaPsycho/vasl-lib"
 Issues = "https://github.com/TahaPsycho/vasl-lib/issues"
+Changelog = "https://github.com/TahaPsycho/vasl-lib/blob/main/CHANGELOG.md"
 
 [project.scripts]
 vasl = "vasl.cli:main"
@@ -50,3 +62,7 @@ line-length = 88
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.mypy]
+ignore_missing_imports = true
+check_untyped_defs = true

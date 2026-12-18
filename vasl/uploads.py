@@ -12,7 +12,7 @@ only when the server rejects it as invalid.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from .errors import APIError, ValidationError
 from .http import Transport, put_object
@@ -65,12 +65,16 @@ def upload_file(
     mime_type: Optional[str] = None,
     snake_case: bool = False,
     metadata: Optional[Dict[str, Any]] = None,
+    progress: Optional[Callable[[int, int], Any]] = None,
+    retries: int = 3,
 ) -> UploadResult:
     """Upload bytes or a local file and return the finalized file record.
 
     ``snake_case`` selects the documented developer-API spelling (with the
     legacy camelCase request as a fallback). ``metadata`` is merged into the
     finalize body (the developer API accepts ``name`` and ``tags``).
+    ``progress`` is called as ``progress(sent, total)`` while the PUT streams;
+    the storage PUT is retried up to ``retries`` times on transient failures.
     """
 
     data, name, detected = read_source(source, filename)
@@ -95,7 +99,14 @@ def upload_file(
             payload=presign,
         )
 
-    put_object(upload_url, data, content_type, session=transport.session)
+    put_object(
+        upload_url,
+        data,
+        content_type,
+        session=transport.session,
+        progress=progress,
+        retries=retries,
+    )
 
     extra = {k: v for k, v in (metadata or {}).items() if v is not None}
     if snake_case:

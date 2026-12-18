@@ -4,6 +4,22 @@ All notable changes to `vasl-sdk` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-18
+
+### Added
+
+- **Async SDK** — `AsyncSessionClient`, `AsyncDevClient`, `AsyncRealtime` and `AsyncVaslBot` (install with `pip install "vasl-sdk[async]"`). `AsyncTransport` uses `httpx.AsyncClient` with the same retry, pacing, jitter, structured log and auth-replay rules as `Transport`; common `AsyncSessionClient` methods (login/auth, profile/social, rooms and roles, chat send/edit/reactions, feed/files, music, notifications, uploads, pagination) and every `AsyncDevClient` resource namespace (`search`, `vasls`, `music`, `users`, `chat`, `uploads`, `notifications`) run natively on the async transport, while rare unported methods remain worker-thread coroutines. `AsyncVaslBot` mirrors the sync bot's automatic re-login: `token_refresh_margin=`, `refresh_token()`, an async realtime `token_provider`, and an `on_auth_error` hook (covering both async calls and delegated sync calls) that logs in again and replays the rejected REST request once.
+- **Typed payloads** — `vasl.types` with `TypedDict` shapes for users, rooms, messages, files, tracks, vasls, playlists, comments, sessions, notifications, presign/upload/quota/limit responses, realtime events (`RealtimeEventMap`) and socket ACKs (`AckDict`, `SendMessageAckDict`, `MessagesInitAckDict`, `VcJoinAckDict`), plus `JsonDict` for generic endpoints. All public `SessionClient`/`DevClient` methods and native async resources now have explicit, non-`Any` return types. `Realtime.on()`/`AsyncRealtime.on()` type common handlers, and `mypy vasl` runs in CI with `check_untyped_defs = true`.
+- **Pagination helpers** — `SessionClient.paginate()`, `iter_rooms()` and `iter_messages()`, mirroring `DevClient.paginate()`.
+- **Resilient uploads** — `put_object()` retries transient statuses/network errors from byte zero and accepts a `progress(sent, total)` callback; `SessionClient.upload()` and `DevClient.uploads.upload()` accept `progress=` and `retries=`. Presigned PUT uploads stream in chunks when a progress callback is given. Async uploads (`AsyncSessionClient.upload()` and `AsyncDevClient.uploads.upload()`) read files from disk in chunks inside a worker thread with real `progress(sent, total)` updates, so large files do not block the event loop or load fully into memory; retries restart from byte zero.
+- **CLI** — new `upload`, `download`, `messages` and `logout` commands, `rooms --all` pagination, clean error messages, and token storage in the system keyring (`keyring`, service `vasl-sdk`) with the existing 0600 file as fallback (`VASL_NO_KEYRING=1` forces the file).
+- **Docs and release automation** — MkDocs site with mkdocstrings API reference (`docs/`, `mkdocs.yml`) deployed to GitHub Pages by `docs.yml`; PyPI Trusted Publishing workflow (`publish.yml`) with a tag/version check (`scripts/check_version.py`); new extras `async`, `cli`, `docs`.
+- **Async live tests** — opt-in read-only live checks for `AsyncSessionClient` over the real `httpx.AsyncClient` and `AsyncRealtime` over `socketio.AsyncClient` (same `VASL_LIVE_TESTS=1` gate and token variables).
+
+### Changed
+
+- Version bumped to `0.3.0`; `pyproject.toml` and `vasl.config.__version__` must match (checked in CI on release tags).
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
@@ -43,5 +59,6 @@ All notable changes to `vasl-sdk` are listed here. The format follows
 
 - Initial release: `DevClient` for the official developer API (`/api/v1`) with automatic HMAC signing, `SessionClient` for the app session API (login with the local Cap PoW captcha solver, chat, music, uploads, room moderation), the `Realtime` Socket.IO client, the `VaslBot` framework with commands, cooldowns and admin roles, the `vasl` CLI, five runnable examples and an offline test suite.
 
+[0.3.0]: https://github.com/TahaPsycho/vasl-lib/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/TahaPsycho/vasl-lib/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/TahaPsycho/vasl-lib/releases/tag/v0.1.0

@@ -6,27 +6,28 @@ from typing import Any, Dict, List, Optional
 
 from ..moderation import is_admin_role, role_of
 from ..signing import quote_segment
+from ..types import FileDict, JsonDict, MessageDict, RoomDict
 from ..utils import clean_params, data_of, extract_items
-from .common import _put_upload
+from .common import _put_upload, _SessionMixinBase
 
 
-class RoomsMixin:
-    def public_rooms(self, **params: Any) -> List[Any]:
+class RoomsMixin(_SessionMixinBase):
+    def public_rooms(self, **params: Any) -> List[RoomDict]:
         payload = self.transport.get("/chat/rooms/public", params=clean_params(params))
         return extract_items(payload, "rooms")
 
-    def my_rooms(self, **params: Any) -> List[Any]:
+    def my_rooms(self, **params: Any) -> List[RoomDict]:
         payload = self.transport.get("/chat/rooms", params=clean_params(params))
         return extract_items(payload, "rooms")
 
-    def join_room(self, room_id: str) -> Any:
+    def join_room(self, room_id: str) -> JsonDict:
         """Membership is required before a socket can receive room messages."""
 
         return self.transport.post(
             f"/chat/rooms/{quote_segment(room_id)}/join", json_body={}
         )
 
-    def room_messages(self, room_id: str, **params: Any) -> List[Any]:
+    def room_messages(self, room_id: str, **params: Any) -> List[MessageDict]:
         payload = self.transport.get(
             f"/chat/rooms/{quote_segment(room_id)}/messages-init",
             params=clean_params(params),
@@ -59,14 +60,14 @@ class RoomsMixin:
                     return str(room_id)
         return None
 
-    def room_preview(self, slug_or_id: str) -> Any:
+    def room_preview(self, slug_or_id: str) -> JsonDict:
         """Public preview of a room before joining (``GET …/preview``)."""
 
         return data_of(
             self.transport.get(f"/chat/rooms/preview/{quote_segment(slug_or_id)}")
         )
 
-    def create_room(self, name: str, **fields: Any) -> Any:
+    def create_room(self, name: str, **fields: Any) -> JsonDict:
         """``POST /chat/rooms`` — create a group or channel."""
 
         body = {**fields, "name": name}
@@ -78,7 +79,7 @@ class RoomsMixin:
         *,
         dry_run: bool = False,
         successor_id: Optional[str] = None,
-    ) -> Any:
+    ) -> JsonDict:
         """Leave a room; the owner must name a successor."""
 
         body = {"successorId": str(successor_id)} if successor_id else {}
@@ -89,10 +90,10 @@ class RoomsMixin:
             json_body=body,
         )
 
-    def delete_room(self, room_id: str) -> Any:
+    def delete_room(self, room_id: str) -> JsonDict:
         return self.transport.delete(self._room_path(room_id))
 
-    def room_media(self, room_id: str, **params: Any) -> List[Any]:
+    def room_media(self, room_id: str, **params: Any) -> List[FileDict]:
         """Shared media gallery of a room (``GET …/media``)."""
 
         payload = self.transport.get(
@@ -100,18 +101,18 @@ class RoomsMixin:
         )
         return extract_items(payload, "media", "files")
 
-    def room_photos(self, room_id: str, **params: Any) -> List[Any]:
+    def room_photos(self, room_id: str, **params: Any) -> List[FileDict]:
         payload = self.transport.get(
             self._room_path(room_id, "/photos"), params=clean_params(params)
         )
         return extract_items(payload, "photos")
 
-    def delete_room_photo(self, room_id: str, photo_id: str) -> Any:
+    def delete_room_photo(self, room_id: str, photo_id: str) -> JsonDict:
         return self.transport.delete(
             self._room_path(room_id, f"/photos/{quote_segment(photo_id)}")
         )
 
-    def set_main_room_photo(self, room_id: str, photo_id: str) -> Any:
+    def set_main_room_photo(self, room_id: str, photo_id: str) -> JsonDict:
         return self.transport.post(
             self._room_path(room_id, f"/photos/{quote_segment(photo_id)}/main")
         )
@@ -123,7 +124,7 @@ class RoomsMixin:
         *,
         filename: Optional[str] = None,
         mime_type: Optional[str] = None,
-    ) -> Any:
+    ) -> JsonDict:
         """``PUT …/avatar`` — multipart field ``avatar`` (separate from chat)."""
 
         return _put_upload(
@@ -142,7 +143,7 @@ class RoomsMixin:
         *,
         filename: Optional[str] = None,
         mime_type: Optional[str] = None,
-    ) -> Any:
+    ) -> JsonDict:
         """``PUT …/banner`` — multipart field ``banner``."""
 
         return _put_upload(
@@ -154,10 +155,10 @@ class RoomsMixin:
             mime_type=mime_type,
         )
 
-    def remove_room_avatar(self, room_id: str) -> Any:
+    def remove_room_avatar(self, room_id: str) -> JsonDict:
         return self.transport.delete(self._room_path(room_id, "/avatar"))
 
-    def remove_room_banner(self, room_id: str) -> Any:
+    def remove_room_banner(self, room_id: str) -> JsonDict:
         return self.transport.delete(self._room_path(room_id, "/banner"))
 
     def set_room_hidden_from(
@@ -168,7 +169,7 @@ class RoomsMixin:
         *,
         from_: Optional[str] = None,
         to: Optional[str] = None,
-    ) -> Any:
+    ) -> JsonDict:
         """Hide messages from a member (``PUT …/hidden-from/:user``).
 
         ``mode`` is ``none``, ``all`` or ``range``. A range carries ISO
@@ -187,27 +188,27 @@ class RoomsMixin:
             )
         )
 
-    def room_summary(self, room_id: str, **params: Any) -> Any:
+    def room_summary(self, room_id: str, **params: Any) -> JsonDict:
         return data_of(
             self.transport.get(
                 self._room_path(room_id, "/summary"), params=clean_params(params)
             )
         )
 
-    def room_unread(self, room_id: str) -> Any:
+    def room_unread(self, room_id: str) -> JsonDict:
         return data_of(self.transport.get(self._room_path(room_id, "/unread")))
 
-    def mark_room_read(self, room_id: str) -> Any:
+    def mark_room_read(self, room_id: str) -> JsonDict:
         return self.transport.post(
             self._room_path(room_id, "/update-last-read"), json_body={}
         )
 
-    def mark_all_seen(self, room_id: str) -> Any:
+    def mark_all_seen(self, room_id: str) -> JsonDict:
         return self.transport.post(
             self._room_path(room_id, "/mark-all-seen"), json_body={}
         )
 
-    def active_members(self, room_id: str, **params: Any) -> Any:
+    def active_members(self, room_id: str, **params: Any) -> JsonDict:
         return data_of(
             self.transport.get(
                 self._room_path(room_id, "/active-members"),
@@ -215,7 +216,7 @@ class RoomsMixin:
             )
         )
 
-    def set_room_music(self, room_id: str, file_id: str) -> Any:
+    def set_room_music(self, room_id: str, file_id: str) -> JsonDict:
         """Set the room's background track (``PUT …/music``)."""
 
         return self.transport.request_json(
@@ -224,7 +225,7 @@ class RoomsMixin:
             json_body={"fileId": str(file_id)},
         )
 
-    def remove_room_music(self, room_id: str) -> Any:
+    def remove_room_music(self, room_id: str) -> JsonDict:
         return self.transport.delete(self._room_path(room_id, "/music"))
 
     def room(
@@ -233,7 +234,7 @@ class RoomsMixin:
         *,
         members_page: Optional[int] = None,
         members_limit: Optional[int] = None,
-    ) -> Any:
+    ) -> RoomDict:
         """``GET /chat/rooms/:id/info`` — public room record.
 
         The URL is the room's ``roomId`` (``room_...``), not the Mongo ``_id``
@@ -254,7 +255,7 @@ class RoomsMixin:
             return data["room"]
         return data
 
-    def room_init(self, room_id: str, *, members_limit: int = 10) -> Any:
+    def room_init(self, room_id: str, *, members_limit: int = 10) -> JsonDict:
         """``GET /chat/rooms/:id/init`` — room, VC state, ``myRole`` and more."""
 
         payload = data_of(
@@ -265,7 +266,7 @@ class RoomsMixin:
         )
         return payload or {}
 
-    def room_state(self, room_id: str, *, members_limit: int = 10) -> Any:
+    def room_state(self, room_id: str, *, members_limit: int = 10) -> JsonDict:
         """The room record from ``/init`` (caller's ``myRole``/``myPermissions``)."""
 
         payload = self.room_init(room_id, members_limit=members_limit)
@@ -289,7 +290,8 @@ class RoomsMixin:
     def _member_matches(member: Any, target: str) -> bool:
         if not isinstance(member, dict):
             return False
-        nested = member.get("user") if isinstance(member.get("user"), dict) else {}
+        user = member.get("user")
+        nested = user if isinstance(user, dict) else {}
         member_id = (
             member.get("userId")
             or member.get("_id")
@@ -353,7 +355,7 @@ class RoomsMixin:
 
     def search_room_members(
         self, room_id: str, query: str = "", **params: Any
-    ) -> List[Any]:
+    ) -> List[JsonDict]:
         """``GET /chat/rooms/:id/members/search`` (empty query lists members)."""
 
         query_params: Dict[str, Any] = {**params, "q": str(query or "")}

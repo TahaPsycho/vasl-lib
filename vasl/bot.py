@@ -29,7 +29,17 @@ import threading
 import time
 import traceback
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 from .config import REALTIME_URL
 from .errors import (
@@ -41,7 +51,7 @@ from .errors import (
 from .moderation import is_admin_role, is_owner_role
 from .realtime import Realtime
 from .session import SessionClient
-from .utils import data_of, jwt_claims, normalize_digits
+from .utils import data_of, normalize_digits, token_expiring_soon
 
 __all__ = ["VaslBot", "Message", "Context", "Command"]
 
@@ -72,9 +82,8 @@ class Message:
     def from_socket(cls, payload: Any) -> "Message":
         if not isinstance(payload, dict):
             return cls(raw={})
-        sender = (
-            payload.get("sender") if isinstance(payload.get("sender"), dict) else {}
-        )
+        sender_raw = payload.get("sender")
+        sender = sender_raw if isinstance(sender_raw, dict) else {}
         sender_id = (
             payload.get("userId")
             or payload.get("senderId")
@@ -344,7 +353,7 @@ class VaslBot:
         # admin-only command from hitting the API on every message. Only
         # successful lookups are cached, so a transient failure is retried.
         self.role_cache_ttl = max(0.0, float(role_cache_ttl))
-        self._roles: Dict[str, tuple] = {}
+        self._roles: Dict[Tuple[str, str], Tuple[str, float]] = {}
         self._role_lock = threading.Lock()
         # Auth probing retries transient failures before giving up on startup.
         self.auth_retries = 3
@@ -530,13 +539,14 @@ class VaslBot:
 
     def _password_login(self) -> Optional[str]:
         payload = self.client.login(
-            self.display_name,
-            self.password,
+            self.display_name or "",
+            self.password or "",
             workers=self.captcha_workers,
         )
         data = data_of(payload)
         if isinstance(data, dict):
-            user = data.get("user") if isinstance(data.get("user"), dict) else {}
+            user_raw = data.get("user")
+            user = user_raw if isinstance(user_raw, dict) else {}
             self.user_id = (
                 self.client.user_id
                 or data.get("userId")
@@ -558,19 +568,6 @@ class VaslBot:
         transport.on_auth_error = self._auth_hook
         self._auth_hook_transport = transport
 
-    def _token_needs_refresh(self, token: str) -> bool:
-        """Whether a JWT's ``exp`` claim is inside the refresh margin."""
-
-        claims = jwt_claims(token)
-        exp = claims.get("exp")
-        if exp is None:
-            return False
-        try:
-            expiry = float(exp)
-        except (TypeError, ValueError):
-            return False
-        return expiry <= time.time() + self.token_refresh_margin
-
     def refresh_token(
         self, *, force: bool = False, stale_token: Optional[str] = None
     ) -> Optional[str]:
@@ -588,7 +585,11 @@ class VaslBot:
             token = self.client.token
             if token and stale_token is not None and token != stale_token:
                 return token
-            if token and not force and not self._token_needs_refresh(token):
+            if (
+                token
+                and not force
+                and not token_expiring_soon(token, self.token_refresh_margin)
+            ):
                 return token
             if not (self.display_name and self.password):
                 return token
@@ -734,7 +735,7 @@ class VaslBot:
             with self._role_lock:
                 if len(self._roles) >= 256 and key not in self._roles:
                     cutoff = now - ttl
-                    fresh = {
+                    fresh: Dict[Tuple[str, str], Tuple[str, float]] = {
                         entry_key: entry
                         for entry_key, entry in self._roles.items()
                         if entry[1] >= cutoff
@@ -792,6 +793,7 @@ class VaslBot:
             self._ensure_membership(room_id)
 
         connect = self.realtime.connect
+        parameters: Mapping[str, inspect.Parameter]
         try:
             parameters = inspect.signature(connect).parameters
         except (TypeError, ValueError):  # pragma: no cover - exotic callables

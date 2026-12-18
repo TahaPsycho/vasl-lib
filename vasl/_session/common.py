@@ -3,10 +3,33 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from ..uploads import read_source
 from ..utils import data_of
+
+if TYPE_CHECKING:
+    from ..http import Transport
+
+
+class _SessionMixinBase:
+    """Type-only declarations shared by the SessionClient mixins."""
+
+    if TYPE_CHECKING:
+        transport: Transport
+
+        @property
+        def user_id(self) -> Optional[str]: ...
+
+        def _require_token(self) -> None: ...
+
+        def _require_ref(self, value: Any, label: str) -> str: ...
+
+        def room(self, room_id: str) -> Any: ...
+
+        def _room_path(self, room_id: str, suffix: str = "") -> str: ...
+
+        def _user_path(self, room_id: str, user_id: Any, suffix: str) -> str: ...
 
 
 def _put_upload(

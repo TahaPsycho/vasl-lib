@@ -29,11 +29,20 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Set
+from typing import Any, Callable, Dict, List, Literal, Optional, Set, overload
 
 from .config import REALTIME_URL, USER_AGENT
 from .errors import RealtimeUnavailableError, TransportError
 from .moderation import normalize_media_kind, normalize_media_policy
+from .types import (
+    AckDict,
+    MessageEventDict,
+    MessagesInitAckDict,
+    RoomModerationEventDict,
+    SendMessageAckDict,
+    TypingEventDict,
+    VcJoinAckDict,
+)
 from .utils import inject_stereo_fmtp, jwt_claims
 
 __all__ = ["Realtime"]
@@ -140,8 +149,45 @@ class Realtime:
 
     # -- handlers ----------------------------------------------------------
 
+    @overload
+    def on(
+        self, event: Literal["new-message"]
+    ) -> Callable[
+        [Callable[[MessageEventDict], Any]], Callable[[MessageEventDict], Any]
+    ]: ...
+
+    @overload
+    def on(
+        self, event: Literal["typing"]
+    ) -> Callable[
+        [Callable[[TypingEventDict], Any]], Callable[[TypingEventDict], Any]
+    ]: ...
+
+    @overload
+    def on(
+        self,
+        event: Literal[
+            "room-banned",
+            "you-were-removed",
+            "room-deleted",
+            "vc:kicked",
+            "vc:force-muted",
+            "vc:media-forced-off",
+        ],
+    ) -> Callable[
+        [Callable[[RoomModerationEventDict], Any]],
+        Callable[[RoomModerationEventDict], Any],
+    ]: ...
+
+    @overload
+    def on(self, event: str) -> Callable[[Handler], Handler]: ...
+
     def on(self, event: str) -> Callable[[Handler], Handler]:
-        """Decorator: ``@rt.on("new-message")``."""
+        """Decorator: ``@rt.on("new-message")``.
+
+        Known events get a typed payload in ``@rt.on(...)``; any other event
+        name keeps the generic handler signature.
+        """
 
         def register(fn: Handler) -> Handler:
             self.add_handler(event, fn)
@@ -244,7 +290,7 @@ class Realtime:
 
     # -- chat --------------------------------------------------------------
 
-    def subscribe(self, room_id: str, *, timeout: float = 8.0) -> Any:
+    def subscribe(self, room_id: str, *, timeout: float = 8.0) -> MessagesInitAckDict:
         """Register this connection for a room's ``new-message`` events."""
 
         ack = self._call(
@@ -263,7 +309,7 @@ class Realtime:
         timeout: float = 8.0,
         extra: Optional[Dict[str, Any]] = None,
         reply_to: Optional[Any] = None,
-    ) -> Any:
+    ) -> SendMessageAckDict:
         """Send one chat message and return the server ACK.
 
         ``reply_to`` accepts a message id or a ``{"messageId": ...}`` dict and
@@ -340,7 +386,7 @@ class Realtime:
         else:
             self.log(f"[realtime] send rejected: {detail[:200] or ack!r}")
 
-    def typing(self, room_id: str, *, timeout: float = 4.0) -> Any:
+    def typing(self, room_id: str, *, timeout: float = 4.0) -> AckDict:
         return self._call("typing", {"roomId": room_id}, timeout=timeout)
 
     # -- voice signalling --------------------------------------------------
@@ -351,7 +397,7 @@ class Realtime:
         *,
         mic_muted: bool = False,
         timeout: float = 8.0,
-    ) -> Any:
+    ) -> VcJoinAckDict:
         """``vc:join`` — ACK carries ``self`` and ``existingParticipants``."""
 
         return self._call(
@@ -360,7 +406,7 @@ class Realtime:
             timeout=timeout,
         )
 
-    def vc_leave(self, room_id: str, *, timeout: float = 4.0) -> Any:
+    def vc_leave(self, room_id: str, *, timeout: float = 4.0) -> AckDict:
         return self._call("vc:leave", {"roomId": room_id}, timeout=timeout)
 
     def rtc_offer(
@@ -371,7 +417,7 @@ class Realtime:
         *,
         stereo: bool = True,
         timeout: float = 8.0,
-    ) -> Any:
+    ) -> AckDict:
         """Send an SDP offer; Opus fmtp is stereo-patched by default."""
 
         body = inject_stereo_fmtp(sdp) if stereo else sdp
@@ -389,7 +435,7 @@ class Realtime:
         *,
         stereo: bool = True,
         timeout: float = 8.0,
-    ) -> Any:
+    ) -> AckDict:
         body = inject_stereo_fmtp(sdp) if stereo else sdp
         return self._call(
             "rtc:answer",
@@ -408,7 +454,7 @@ class Realtime:
         candidate: Any,
         *,
         timeout: float = 8.0,
-    ) -> Any:
+    ) -> AckDict:
         """Send one ICE candidate (dict or any object with ``to_dict``)."""
 
         to_dict = getattr(candidate, "to_dict", None)
@@ -447,7 +493,7 @@ class Realtime:
         mute: bool = True,
         *,
         timeout: float = 8.0,
-    ) -> Any:
+    ) -> AckDict:
         """Server-mute a voice participant (``vc:mod-mute``)."""
 
         room, target = self._moderation_target(room_id, user_id)
@@ -457,7 +503,9 @@ class Realtime:
             timeout=timeout,
         )
 
-    def vc_mod_kick(self, room_id: str, user_id: str, *, timeout: float = 8.0) -> Any:
+    def vc_mod_kick(
+        self, room_id: str, user_id: str, *, timeout: float = 8.0
+    ) -> AckDict:
         """Remove a participant from the voice channel (they stay in chat)."""
 
         room, target = self._moderation_target(room_id, user_id)
@@ -474,7 +522,7 @@ class Realtime:
         kind: str = "camera",
         *,
         timeout: float = 8.0,
-    ) -> Any:
+    ) -> AckDict:
         """Force a participant's camera or screen share off (``camera``/``screen``)."""
 
         room, target = self._moderation_target(room_id, user_id)
@@ -488,19 +536,19 @@ class Realtime:
             timeout=timeout,
         )
 
-    def vc_mute_all(self, room_id: str, *, timeout: float = 8.0) -> Any:
+    def vc_mute_all(self, room_id: str, *, timeout: float = 8.0) -> AckDict:
         return self._call(
             "vc:mute-all", {"roomId": self._room_target(room_id)}, timeout=timeout
         )
 
-    def vc_unmute_all(self, room_id: str, *, timeout: float = 8.0) -> Any:
+    def vc_unmute_all(self, room_id: str, *, timeout: float = 8.0) -> AckDict:
         return self._call(
             "vc:unmute-all", {"roomId": self._room_target(room_id)}, timeout=timeout
         )
 
     def vc_set_mute_newcomers(
         self, room_id: str, on: bool = True, *, timeout: float = 8.0
-    ) -> Any:
+    ) -> AckDict:
         """Join with the mic muted for everyone who enters later."""
 
         return self._call(
@@ -516,7 +564,7 @@ class Realtime:
         cam_policy: Optional[str] = None,
         scr_policy: Optional[str] = None,
         timeout: float = 8.0,
-    ) -> Any:
+    ) -> AckDict:
         """Who may turn on camera/screen share: ``"everyone"`` or ``"admins"``."""
 
         camera = normalize_media_policy(cam_policy)

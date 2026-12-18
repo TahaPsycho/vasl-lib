@@ -8,12 +8,14 @@ import mimetypes
 import os
 import re
 import sys
+import time
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 __all__ = [
     "data_of",
     "extract_items",
     "jwt_claims",
+    "token_expiring_soon",
     "guess_mime",
     "guess_name",
     "parse_presign",
@@ -164,6 +166,20 @@ def extract_items(payload: Any, *keys: str) -> List[Any]:
     return []
 
 
+def token_expiring_soon(token: Optional[str], margin: float = 0.0) -> bool:
+    """Whether a JWT expires inside ``margin`` seconds (no ``exp`` → False)."""
+
+    claims = jwt_claims(token)
+    exp = claims.get("exp")
+    if exp is None:
+        return False
+    try:
+        expiry = float(exp)
+    except (TypeError, ValueError):
+        return False
+    return expiry <= time.time() + max(0.0, float(margin))
+
+
 def jwt_claims(token: Optional[str]) -> Dict[str, Any]:
     """Decode a JWT payload without verifying the signature.
 
@@ -237,7 +253,8 @@ def parse_presign(payload: Any) -> Tuple[Optional[str], Optional[str], Optional[
 
     if not isinstance(payload, dict):
         return None, None, None
-    envelope = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+    data = payload.get("data")
+    envelope = data if isinstance(data, dict) else payload
     # The developer API answers ``{data: {upload: {url}, storage_key}}``:
     # the key sits beside ``upload``, not inside it.
     key = (

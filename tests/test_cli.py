@@ -12,6 +12,7 @@ from vasl.errors import ConflictError, VaslError
 def test_save_credentials_creates_the_file_with_0600(tmp_path, monkeypatch):
     path = tmp_path / "credentials.json"
     monkeypatch.setattr("vasl.cli.CREDENTIALS_PATH", path)
+    monkeypatch.setattr("vasl.cli._keyring", lambda: None)
 
     opened = []
     real_open = os.open

@@ -51,7 +51,7 @@ def prng_hex(seed: str, length: int) -> str:
     if length <= 0:
         return ""
     state = fnv1a_32(seed)
-    out = []
+    out: List[str] = []
     while sum(len(chunk) for chunk in out) < length:
         state = (state ^ (state << 13)) & 0xFFFFFFFF
         state = (state ^ (state >> 17)) & 0xFFFFFFFF

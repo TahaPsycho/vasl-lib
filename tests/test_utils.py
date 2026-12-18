@@ -102,3 +102,22 @@ def test_parse_presign_reads_the_documented_developer_shape():
     assert url == "https://s.example/put"
     assert key == "vasls/1/a.mp3"
     assert public is None
+
+
+def _jwt_with_exp(exp):
+    import base64
+    import json
+
+    payload = base64.urlsafe_b64encode(json.dumps({"exp": exp}).encode())
+    return "header." + payload.rstrip(b"=").decode() + ".sig"
+
+
+def test_token_expiring_soon_checks_exp_and_margin():
+    import time
+
+    from vasl.utils import token_expiring_soon
+
+    assert token_expiring_soon(_jwt_with_exp(time.time() + 5), 60) is True
+    assert token_expiring_soon(_jwt_with_exp(time.time() + 3600), 60) is False
+    assert token_expiring_soon("not-a-jwt", 60) is False
+    assert token_expiring_soon(_jwt_with_exp("soon"), 60) is False
