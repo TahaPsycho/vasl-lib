@@ -46,6 +46,7 @@ nav:
       - Deploying a bot: guides/bots.md
       - Error handling: guides/errors.md
       - Migration notes: guides/migration.md
+      - Server behavior notes: guides/server-notes.md
   - CLI: cli.md
   - Changelog: changelog.md
   - Release checklist: release.md
