@@ -651,19 +651,15 @@ class RoomEnvelopeDict(AckDict, total=False):
 class RoomStateDict(RoomDict, total=False):
     """``room_state`` live room snapshot."""
 
-    roomId: str
     room: RoomDict
     state: JsonDict
-    settings: JsonDict
     participants: List[VoiceParticipantDict]
-    memberCount: int
     onlineCount: int
 
 
 class RoomInitDict(RoomDict, total=False):
     """``room_init`` response: room, recent messages and paging cursor."""
 
-    roomId: str
     room: RoomDict
     messages: List[MessageDict]
     hasMore: bool
