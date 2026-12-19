@@ -3,7 +3,7 @@
 Mirrors :class:`vasl.http.Transport`: same retry rules, auth schemes, pacing,
 jitter, structured logs and auth-replay hook. Install the optional extra::
 
-    pip install "vasl-sdk[async]"
+    pip install "vasl-lib[async]"
 
 The client is injectable for tests: pass any object with an ``async def
 request(method, url, **kwargs)`` method returning a response-like object.
@@ -81,7 +81,7 @@ class AsyncTransport:
                 import httpx
             except ImportError as exc:  # pragma: no cover - depends on extras
                 raise TransportError(
-                    'async support needs httpx: pip install "vasl-sdk[async]"'
+                    'async support needs httpx: pip install "vasl-lib[async]"'
                 ) from exc
             self._client = httpx.AsyncClient(timeout=self.timeout)
         return self._client
@@ -479,7 +479,7 @@ async def put_object_async(
             import httpx
         except ImportError as exc:  # pragma: no cover - depends on extras
             raise TransportError(
-                'async support needs httpx: pip install "vasl-sdk[async]"'
+                'async support needs httpx: pip install "vasl-lib[async]"'
             ) from exc
         sender = httpx.AsyncClient(timeout=timeout)
     else:

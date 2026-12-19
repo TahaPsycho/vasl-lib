@@ -37,7 +37,7 @@ REALTIME_URL = _env("VASL_WS_URL", "https://ws.vasl.social")
 #: Object storage CDN that serves uploaded files.
 CDN_BASE = _env("VASL_CDN_BASE", "https://cdn.v-storage.cloud")
 
-USER_AGENT = f"vasl-sdk/{__version__} (+https://vasl.social/developers)"
+USER_AGENT = f"vasl-lib/{__version__} (+https://vasl.social/developers)"
 
 #: Where the CLI stores a session token (0600).
 CREDENTIALS_PATH = Path(

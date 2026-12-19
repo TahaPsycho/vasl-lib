@@ -19,7 +19,7 @@ vasl devapi health                 # needs a vsk_ key or VASL_API_KEY
 
 `vasl login` stores the token in the system keyring when
 [`keyring`](https://pypi.org/project/keyring/) is installed (service
-`vasl-sdk`, account `session`). Without a working keyring it falls back to
+`vasl-lib`, account `session`). Without a working keyring it falls back to
 `~/.config/vasl/credentials.json` with mode `0600`.
 
 Override paths and tokens:

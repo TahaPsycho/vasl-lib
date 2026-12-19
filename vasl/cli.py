@@ -14,7 +14,7 @@ Commands::
     vasl profiles list                # saved accounts / profiles
     vasl completion bash              # shell completion script (bash|zsh|fish)
 
-The token is stored in the system keyring (service ``vasl-sdk``) when
+The token is stored in the system keyring (service ``vasl-lib``) when
 ``keyring`` is installed and working; otherwise it falls back to
 ``~/.config/vasl/credentials.json`` (mode 0600). Pass ``--token`` or set
 ``VASL_TOKEN`` / ``VASL_API_KEY`` to bypass storage.
@@ -42,7 +42,7 @@ from .utils import enable_utf8_console
 
 __all__ = ["main"]
 
-KEYRING_SERVICE = "vasl-sdk"
+KEYRING_SERVICE = "vasl-lib"
 KEYRING_ACCOUNT = "session"
 
 

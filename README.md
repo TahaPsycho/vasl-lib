@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="assets/banner.svg" alt="vasl-sdk — Python client for vasl.social" width="100%">
+  <img src="assets/banner.svg" alt="vasl-lib — Python client for vasl.social" width="100%">
 </div>
 
-<h1 align="center">vasl-sdk</h1>
+<h1 align="center">vasl-lib</h1>
 
 <p align="center">
   <strong>کلاینت پایتونی وصل (Vasl)؛ از اولین درخواست تا ربات همیشه‌روشن.</strong><br>
@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="#نصب"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
-  <a href="https://pypi.org/project/vasl-sdk/"><img alt="PyPI" src="https://img.shields.io/pypi/v/vasl-sdk?style=flat-square&logo=pypi&logoColor=white&label=version"></a>
+  <a href="https://pypi.org/project/vasl-lib/"><img alt="PyPI" src="https://img.shields.io/pypi/v/vasl-lib?style=flat-square&logo=pypi&logoColor=white&label=version"></a>
   <a href="https://tahapsycho.github.io/vasl-lib/"><img alt="docs" src="https://img.shields.io/badge/docs-GitHub%20Pages-8B5CF6?style=flat-square&logo=readthedocs&logoColor=white"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI passing" src="https://img.shields.io/badge/CI-passing-2EA043?style=flat-square&logo=githubactions&logoColor=white"></a>
   <a href="#تست-و-توسعه"><img alt="315 tests passing" src="https://img.shields.io/badge/tests-317%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
@@ -39,7 +39,7 @@ from vasl import SessionClient
 
 client = SessionClient()                        # توکن از VASL_TOKEN
 print(client.me()["displayName"])               # پروفایل
-client.send_message("room_id", "سلام از vasl-sdk")
+client.send_message("room_id", "سلام از vasl-lib")
 ```
 
 > [!NOTE]
@@ -53,7 +53,7 @@ client.send_message("room_id", "سلام از vasl-sdk")
 
 ---
 
-## چرا vasl-sdk؟
+## چرا vasl-lib؟
 
 | ویژگی | چه چیزی به شما می‌دهد |
 |:---|:---|
@@ -67,9 +67,9 @@ client.send_message("room_id", "سلام از vasl-sdk")
 ## نصب
 
 ```bash
-python -m pip install vasl-sdk                 # هستهٔ سبک
-python -m pip install "vasl-sdk[realtime]"     # + سوکت و فریم‌ورک ربات
-python -m pip install "vasl-sdk[cli,async]"    # + keyring و httpx
+python -m pip install vasl-lib                 # هستهٔ سبک
+python -m pip install "vasl-lib[realtime]"     # + سوکت و فریم‌ورک ربات
+python -m pip install "vasl-lib[cli,async]"    # + keyring و httpx
 ```
 
 یا از سورس:
@@ -103,7 +103,7 @@ python -m pip install -e ".[dev]"
 
 ```mermaid
 flowchart LR
-    app["App · Bot · Tool"] --> sdk["vasl-sdk"]
+    app["App · Bot · Tool"] --> sdk["vasl-lib"]
     sdk --> dev["DevClient<br/>/api/v1"]
     sdk --> ses["SessionClient<br/>/api"]
     sdk --> rt["Realtime<br/>Socket.IO"]
@@ -354,7 +354,7 @@ async def main():
 asyncio.run(main())
 ```
 
-`AsyncDevClient` و `AsyncRealtime` هم همین الگو را دارند. تقریباً همهٔ متدهای `AsyncSessionClient` روی `AsyncTransport` (`httpx.AsyncClient`) نیتیو اجرا می‌شوند: ورود/ثبت‌نام/احراز هویت، پروفایل و شبکهٔ اجتماعی، روم‌ها و مدیریت روم، چت (از جمله ارسال فایل/ویس/ویدیو نوت و استیکر/GIF/نظرسنجی/پیام زمان‌بندی‌شده)، فید/فایل‌ها/کامنت/استوری، موزیک و پلی‌لیست‌ها، نوتیفیکیشن‌ها، آپلودها و همهٔ namespaceهای `AsyncDevClient`؛ تنها دو تابع دانلود blob (`file_source` و `chat_image_copy`) همچنان در ترد کارگر اجرا می‌شوند. مثل نسخهٔ sync، اگر `display_name` و `password` بدهید توکن منقضی JWT پیش از اتصال/اتصال مجدد realtime و پس از ۴۰۱ خودکار تازه می‌شود (`refresh_token()`، `token_refresh_margin=60`). نصب: `pip install "vasl-sdk[async]"`.
+`AsyncDevClient` و `AsyncRealtime` هم همین الگو را دارند. تقریباً همهٔ متدهای `AsyncSessionClient` روی `AsyncTransport` (`httpx.AsyncClient`) نیتیو اجرا می‌شوند: ورود/ثبت‌نام/احراز هویت، پروفایل و شبکهٔ اجتماعی، روم‌ها و مدیریت روم، چت (از جمله ارسال فایل/ویس/ویدیو نوت و استیکر/GIF/نظرسنجی/پیام زمان‌بندی‌شده)، فید/فایل‌ها/کامنت/استوری، موزیک و پلی‌لیست‌ها، نوتیفیکیشن‌ها، آپلودها و همهٔ namespaceهای `AsyncDevClient`؛ تنها دو تابع دانلود blob (`file_source` و `chat_image_copy`) همچنان در ترد کارگر اجرا می‌شوند. مثل نسخهٔ sync، اگر `display_name` و `password` بدهید توکن منقضی JWT پیش از اتصال/اتصال مجدد realtime و پس از ۴۰۱ خودکار تازه می‌شود (`refresh_token()`، `token_refresh_margin=60`). نصب: `pip install "vasl-lib[async]"`.
 
 ---
 
@@ -496,7 +496,7 @@ result = client.upload(
 
 ## تازه‌های ۰.۳.۰
 
-- **نسخهٔ Async:** `AsyncSessionClient`، `AsyncDevClient`، `AsyncRealtime` و `AsyncVaslBot` با `httpx.AsyncClient` (`pip install "vasl-sdk[async]"`). تقریباً همهٔ متدهای `AsyncSessionClient` (ورود/ثبت‌نام، پروفایل/شبکهٔ اجتماعی، روم‌ها و مدیریت روم، چت، فید/فایل‌ها/استوری، موزیک، نوتیفیکیشن‌ها، آپلود، صفحه‌بندی) و همهٔ namespaceهای `AsyncDevClient` روی `httpx` نیتیو و async هستند؛ تنها `file_source` و `chat_image_copy` همچنان در ترد کارگر اجرا می‌شوند.
+- **نسخهٔ Async:** `AsyncSessionClient`، `AsyncDevClient`، `AsyncRealtime` و `AsyncVaslBot` با `httpx.AsyncClient` (`pip install "vasl-lib[async]"`). تقریباً همهٔ متدهای `AsyncSessionClient` (ورود/ثبت‌نام، پروفایل/شبکهٔ اجتماعی، روم‌ها و مدیریت روم، چت، فید/فایل‌ها/استوری، موزیک، نوتیفیکیشن‌ها، آپلود، صفحه‌بندی) و همهٔ namespaceهای `AsyncDevClient` روی `httpx` نیتیو و async هستند؛ تنها `file_source` و `chat_image_copy` همچنان در ترد کارگر اجرا می‌شوند.
 - **تایپ‌های دقیق‌تر:** `vasl.types` شکل‌های `TypedDict` برای کاربر، اتاق، پیام، فایل، ترک، واسل، پلی‌لیست، کامنت، سشن، نوتیفیکیشن، پاسخ‌های آپلود/سهمیه/محدودیت، رویدادهای Realtime و ACKهای سوکت دارد و برای پاسخ‌های عمومی `JsonDict` تعریف شده است. همهٔ متدهای عمومی `SessionClient`، `DevClient` و کلاینت‌های async نیتیو نوع بازگشتی صریح دارند (بدون `Any` خالی)؛ `Realtime.on()`/`AsyncRealtime.on()` هندلرهای رایج و رویدادهای صوتی/مدیریت ویس را تایپ می‌کنند (`vc:join` ← `VcJoinAckDict` و `vc:leave`/`rtc:offer`/`rtc:answer`/`rtc:ice-candidate` ← `VoiceEventDict`) و `mypy vasl` در CI اجرا می‌شود.
 - **هلپرهای صفحه‌بندی:** `SessionClient.paginate()`، `iter_rooms()` و `iter_messages()`.
 - **آپلود مقاوم‌تر:** retry برای `PUT`، callback پیشرفت `progress(sent, total)` و پارامتر `retries=` در آپلود هر دو کلاینت.
@@ -741,7 +741,7 @@ VASL_LIVE_TESTS=1 VASL_LIVE_API_KEY="$VASL_API_KEY" pytest -m live
 <summary><b>نقشهٔ فایل‌ها</b></summary>
 
 ```text
-vasl-sdk/
+vasl-lib/
 ├── vasl/
 │   ├── config.py      # میزبان‌ها و override با متغیر محیطی
 │   ├── errors.py      # سلسله‌مراتب خطا و نگاشت پاسخ HTTP

@@ -1,7 +1,7 @@
 # Async clients
 
 Async wrappers for high-traffic bots and web services. Install with
-`pip install "vasl-sdk[async]"`.
+`pip install "vasl-lib[async]"`.
 
 ```python
 import asyncio

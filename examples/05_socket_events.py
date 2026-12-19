@@ -1,6 +1,6 @@
 """Manual realtime usage: subscribe to rooms and print live events.
 
-pip install "vasl-sdk[realtime]"
+pip install "vasl-lib[realtime]"
 export VASL_TOKEN="eyJ..."
 export VASL_ROOMS="room_id"        # optional
 python examples/05_socket_events.py

@@ -431,7 +431,7 @@ class SessionClient(
         Returns the destination path when ``dest`` is given, else the bytes.
         """
 
-        headers = {"User-Agent": "vasl-sdk"}
+        headers = {"User-Agent": "vasl-lib"}
         if self.token and self._is_api_origin(url):
             headers["Authorization"] = f"Bearer {self.token}"
         sender = self._raw_session

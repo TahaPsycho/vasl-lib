@@ -123,7 +123,7 @@ def test_cli_keyring_path_skips_file_and_falls_back(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "_keyring", lambda: FakeKeyring())
     cli.save_credentials({"token": "t1", "user_id": "1"})
     assert not path.exists()
-    assert json.loads(store[("vasl-sdk", "session")])["token"] == "t1"
+    assert json.loads(store[("vasl-lib", "session")])["token"] == "t1"
     assert cli.load_credentials()["token"] == "t1"
     cli._delete_keyring()
     assert store == {}

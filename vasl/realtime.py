@@ -22,7 +22,7 @@ Incoming events of interest: ``new-message``, ``typing``, ``vc:*`` (voice) and
 
 Requires the optional dependency::
 
-    pip install "vasl-sdk[realtime]"
+    pip install "vasl-lib[realtime]"
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ class Realtime:
             import socketio
         except ImportError as exc:  # pragma: no cover - depends on extras
             raise RealtimeUnavailableError(
-                'realtime support needs python-socketio: pip install "vasl-sdk[realtime]"'
+                'realtime support needs python-socketio: pip install "vasl-lib[realtime]"'
             ) from exc
 
         if not token and token_provider is None:

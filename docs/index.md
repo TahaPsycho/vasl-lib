@@ -1,4 +1,4 @@
-# vasl-sdk
+# vasl-lib
 
 Python client for [vasl.social](https://vasl.social): the official developer API
 (`/api/v1`), the app session API (`/api`), the Socket.IO realtime channel and a
@@ -21,10 +21,10 @@ small bot framework.
 ## Install
 
 ```bash
-python -m pip install vasl-sdk              # core
-python -m pip install "vasl-sdk[realtime]"  # + Socket.IO
-python -m pip install "vasl-sdk[cli]"       # + keyring for the CLI
-python -m pip install "vasl-sdk[async]"     # + httpx for async clients
+python -m pip install vasl-lib              # core
+python -m pip install "vasl-lib[realtime]"  # + Socket.IO
+python -m pip install "vasl-lib[cli]"       # + keyring for the CLI
+python -m pip install "vasl-lib[async]"     # + httpx for async clients
 ```
 
 ## Minimal example
@@ -34,7 +34,7 @@ from vasl import SessionClient
 
 client = SessionClient()          # reads VASL_TOKEN
 print(client.me()["displayName"])
-client.send_message("room_id", "hello from vasl-sdk")
+client.send_message("room_id", "hello from vasl-lib")
 ```
 
 ## Links

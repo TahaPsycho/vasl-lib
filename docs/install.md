@@ -3,7 +3,7 @@
 ## From PyPI
 
 ```bash
-python -m pip install vasl-sdk
+python -m pip install vasl-lib
 ```
 
 Optional extras:
@@ -16,7 +16,7 @@ Optional extras:
 | `dev` | `pytest`, `ruff`, `python-socketio`, `httpx`, `keyring` | Development |
 
 ```bash
-python -m pip install "vasl-sdk[realtime,cli,async]"
+python -m pip install "vasl-lib[realtime,cli,async]"
 ```
 
 Requirements: Python 3.9 or newer. The only mandatory dependency is `requests`.

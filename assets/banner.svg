@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-labelledby="bannerTitle bannerDesc">
-  <title id="bannerTitle">vasl-sdk — Python client for vasl.social</title>
-  <desc id="bannerDesc">Dark banner with the vasl-sdk wordmark, a subtitle, feature chips for the developer API, session API, realtime and bots, and an audio waveform.</desc>
+  <title id="bannerTitle">vasl-lib — Python client for vasl.social</title>
+  <desc id="bannerDesc">Dark banner with the vasl-lib wordmark, a subtitle, feature chips for the developer API, session API, realtime and bots, and an audio waveform.</desc>
 
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -36,7 +36,7 @@
   <circle cx="690" cy="300" r="220" fill="url(#glowB)"/>
   <rect x="0.5" y="0.5" width="1199" height="299" rx="23" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
 
-  <text x="72" y="130" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="82" font-weight="800" letter-spacing="-2.5" fill="url(#wordmark)">vasl-sdk</text>
+  <text x="72" y="130" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="82" font-weight="800" letter-spacing="-2.5" fill="url(#wordmark)">vasl-lib</text>
   <text x="76" y="170" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="23" fill="#94a3b8">Python client for vasl.social</text>
 
   <g font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="13" fill="#cbd5e1">

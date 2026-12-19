@@ -1,4 +1,4 @@
-site_name: vasl-sdk
+site_name: vasl-lib
 site_description: Python client for vasl.social
 site_url: https://tahapsycho.github.io/vasl-lib/
 repo_url: https://github.com/TahaPsycho/vasl-lib

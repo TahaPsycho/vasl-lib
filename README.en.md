@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="assets/banner.svg" alt="vasl-sdk — Python client for vasl.social" width="100%">
+  <img src="assets/banner.svg" alt="vasl-lib — Python client for vasl.social" width="100%">
 </div>
 
-<h1 align="center">vasl-sdk</h1>
+<h1 align="center">vasl-lib</h1>
 
 <p align="center">
   <strong>The Python client for Vasl — from your first request to an always-on bot.</strong><br>
@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="#install"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
-  <a href="https://pypi.org/project/vasl-sdk/"><img alt="PyPI" src="https://img.shields.io/pypi/v/vasl-sdk?style=flat-square&logo=pypi&logoColor=white&label=version"></a>
+  <a href="https://pypi.org/project/vasl-lib/"><img alt="PyPI" src="https://img.shields.io/pypi/v/vasl-lib?style=flat-square&logo=pypi&logoColor=white&label=version"></a>
   <a href="https://tahapsycho.github.io/vasl-lib/"><img alt="docs" src="https://img.shields.io/badge/docs-GitHub%20Pages-8B5CF6?style=flat-square&logo=readthedocs&logoColor=white"></a>
   <a href="https://github.com/TahaPsycho/vasl-lib/actions/workflows/ci.yml"><img alt="CI passing" src="https://img.shields.io/badge/CI-passing-2EA043?style=flat-square&logo=githubactions&logoColor=white"></a>
   <a href="#tests-and-development"><img alt="315 tests passing" src="https://img.shields.io/badge/tests-317%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white"></a>
@@ -39,7 +39,7 @@ from vasl import SessionClient
 
 client = SessionClient()                        # token from VASL_TOKEN
 print(client.me()["displayName"])               # profile
-client.send_message("room_id", "hello from vasl-sdk")
+client.send_message("room_id", "hello from vasl-lib")
 ```
 
 > [!NOTE]
@@ -53,7 +53,7 @@ client.send_message("room_id", "hello from vasl-sdk")
 
 ---
 
-## Why vasl-sdk?
+## Why vasl-lib?
 
 | Feature | What it gives you |
 |:---|:---|
@@ -67,9 +67,9 @@ client.send_message("room_id", "hello from vasl-sdk")
 ## Install
 
 ```bash
-python -m pip install vasl-sdk                 # lightweight core
-python -m pip install "vasl-sdk[realtime]"     # + socket and bot framework
-python -m pip install "vasl-sdk[cli,async]"    # + keyring and httpx
+python -m pip install vasl-lib                 # lightweight core
+python -m pip install "vasl-lib[realtime]"     # + socket and bot framework
+python -m pip install "vasl-lib[cli,async]"    # + keyring and httpx
 ```
 
 Or from source:
@@ -103,7 +103,7 @@ python -m pip install -e ".[dev]"
 
 ```mermaid
 flowchart LR
-    app["App · Bot · Tool"] --> sdk["vasl-sdk"]
+    app["App · Bot · Tool"] --> sdk["vasl-lib"]
     sdk --> dev["DevClient<br/>/api/v1"]
     sdk --> ses["SessionClient<br/>/api"]
     sdk --> rt["Realtime<br/>Socket.IO"]
@@ -354,7 +354,7 @@ async def main():
 asyncio.run(main())
 ```
 
-`AsyncDevClient` and `AsyncRealtime` follow the same pattern. Nearly every `AsyncSessionClient` method runs natively on `AsyncTransport` (`httpx.AsyncClient`): login/register/auth, profile and social, rooms and room admin, chat (including multipart file/voice/video-note sends, stickers/GIFs/polls/scheduled messages), feed/files/comments/stories, music and playlists, notifications, uploads, and every `AsyncDevClient` resource namespace; only the two streaming blob helpers (`file_source` and `chat_image_copy`) remain worker-thread coroutines. Like the sync bot, with `display_name` and `password` the bot refreshes an expiring JWT before each realtime connect/reconnect and after a 401 (`refresh_token()`, `token_refresh_margin=60`). Install with `pip install "vasl-sdk[async]"`.
+`AsyncDevClient` and `AsyncRealtime` follow the same pattern. Nearly every `AsyncSessionClient` method runs natively on `AsyncTransport` (`httpx.AsyncClient`): login/register/auth, profile and social, rooms and room admin, chat (including multipart file/voice/video-note sends, stickers/GIFs/polls/scheduled messages), feed/files/comments/stories, music and playlists, notifications, uploads, and every `AsyncDevClient` resource namespace; only the two streaming blob helpers (`file_source` and `chat_image_copy`) remain worker-thread coroutines. Like the sync bot, with `display_name` and `password` the bot refreshes an expiring JWT before each realtime connect/reconnect and after a 401 (`refresh_token()`, `token_refresh_margin=60`). Install with `pip install "vasl-lib[async]"`.
 
 ---
 
@@ -496,7 +496,7 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 
 ## What's new in 0.3.0
 
-- **Async SDK:** `AsyncSessionClient`, `AsyncDevClient`, `AsyncRealtime` and `AsyncVaslBot` built on `httpx.AsyncClient` (`pip install "vasl-sdk[async]"`). Almost all `AsyncSessionClient` methods (login/register, auth, profile/social, rooms and room admin, chat, feed/files/stories, music, notifications, uploads, pagination) and all `AsyncDevClient` resource namespaces are natively async on `httpx`; only `file_source` and `chat_image_copy` remain worker-thread coroutines.
+- **Async SDK:** `AsyncSessionClient`, `AsyncDevClient`, `AsyncRealtime` and `AsyncVaslBot` built on `httpx.AsyncClient` (`pip install "vasl-lib[async]"`). Almost all `AsyncSessionClient` methods (login/register, auth, profile/social, rooms and room admin, chat, feed/files/stories, music, notifications, uploads, pagination) and all `AsyncDevClient` resource namespaces are natively async on `httpx`; only `file_source` and `chat_image_copy` remain worker-thread coroutines.
 - **Typed payloads:** `vasl.types` provides `TypedDict` shapes for users, rooms, messages, files, tracks, vasls, playlists, comments, sessions, notifications, upload/quota/limit responses, realtime events and socket ACKs, plus `JsonDict` for generic endpoints. Every public method on `SessionClient`, `DevClient` and the native async clients has an explicit return type (no bare `Any`); `Realtime.on()`/`AsyncRealtime.on()` type common event handlers, including voice moderation and signaling events (`vc:join` → `VcJoinAckDict`, `vc:leave`/`rtc:offer`/`rtc:answer`/`rtc:ice-candidate` → `VoiceEventDict`), and `mypy vasl` runs in CI.
 - **Pagination helpers:** `SessionClient.paginate()`, `iter_rooms()` and `iter_messages()`.
 - **Resilient uploads:** retrying storage PUT, `progress(sent, total)` callback and `retries=` on both clients' upload methods.
@@ -718,7 +718,7 @@ No secret is stored in the repository; the optional `live-contract.yml` workflow
 <summary><b>File map</b></summary>
 
 ```text
-vasl-sdk/
+vasl-lib/
 ├── vasl/
 │   ├── config.py      # hosts and environment overrides
 │   ├── errors.py      # exception hierarchy and HTTP error mapping

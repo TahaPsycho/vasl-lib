@@ -74,7 +74,7 @@ class AsyncRealtime:
                 import socketio
             except ImportError as exc:  # pragma: no cover - depends on extras
                 raise RealtimeUnavailableError(
-                    'realtime support needs python-socketio: pip install "vasl-sdk[realtime]"'
+                    'realtime support needs python-socketio: pip install "vasl-lib[realtime]"'
                 ) from exc
             sio = socketio.AsyncClient(
                 reconnection=True,

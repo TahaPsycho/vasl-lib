@@ -41,7 +41,7 @@ git push origin vX.Y.Z
 
 ## 4. Configure PyPI Trusted Publisher
 
-On PyPI, open the project (`vasl-sdk`) → **Publishing** → add a
+On PyPI, open the project (`vasl-lib`) → **Publishing** → add a
 **Trusted Publisher** (for a new project, use **Pending Publisher**):
 
 | Field | Value |
@@ -73,7 +73,7 @@ No PyPI API token or password is stored in GitHub.
       PyPI** job uses the Trusted Publisher and needs no secrets.
 - [ ] Check the workflow run: tests pass, build succeeds, `twine check`
       succeeds, the `publish` job uploads the distributions.
-- [ ] Verify: `pip install -U vasl-sdk`, the PyPI page shows `X.Y.Z`, and the
+- [ ] Verify: `pip install -U vasl-lib`, the PyPI page shows `X.Y.Z`, and the
       docs link points to the new version.
 
 ## 7. Optional live checks
