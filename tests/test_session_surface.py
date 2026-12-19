@@ -57,7 +57,7 @@ CASES = [
         lambda c: c.set_pinned_vasls(["a", "a", "b"]),
         "PUT",
         "/user/profile/pinned-vasls",
-        {"fileIds": ["a", "b"]},
+        {"vaslIds": ["a", "b"]},
     ),
     (
         lambda c: c.leaderboard(limit=5),
@@ -980,8 +980,22 @@ def test_new_session_routes():
     _run_cases(EXACT_CASES, _assert_exact)
 
 
-def test_accept_game_posts_an_empty_body():
-    _assert(_call(lambda c: c.accept_game("m1")), "POST", "/chat/games/m1/accept", {})
+def test_accept_game_advertises_supported_games():
+    _assert(
+        _call(lambda c: c.accept_game("m1")),
+        "POST",
+        "/chat/games/m1/accept",
+        {
+            "supports": [
+                "xo",
+                "rps",
+                "connect4",
+                "memory",
+                "chess",
+                "chess-clock",
+            ]
+        },
+    )
 
 
 def test_send_sticker_reuses_temp_id_or_generates_a_client_message_id():

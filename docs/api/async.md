@@ -20,8 +20,8 @@ Common `AsyncSessionClient` methods (profile/social, rooms and roles, chat,
 feed/files, music, notifications, uploads) and all `AsyncDevClient` resource
 namespaces (`search`, `vasls`, `music`, `users`, `chat`, `uploads`,
 `notifications`) call `AsyncTransport` directly on `httpx.AsyncClient`; rare
-unported methods remain available as coroutines that run the sync
-implementation in a worker thread.
+unported `AsyncSessionClient` methods remain available as coroutines that run
+the sync implementation in a worker thread.
 
 `AsyncRealtime` and `AsyncVaslBot` use `socketio.AsyncClient`. With
 `display_name` and `password`, `AsyncVaslBot` refreshes an expiring JWT before

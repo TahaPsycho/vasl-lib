@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, cast
 
 from ..moderation import is_admin_role, role_of
 from ..signing import quote_segment
-from ..types import FileDict, JsonDict, MessageDict, RoomDict
+from ..types import (
+    AckDict,
+    FileDict,
+    JsonDict,
+    MessageDict,
+    RoomDict,
+    RoomEnvelopeDict,
+    RoomInitDict,
+    UnseenCountDict,
+)
 from ..utils import clean_params, data_of, extract_items
 from .common import _put_upload, _SessionMixinBase
 
@@ -20,7 +29,7 @@ class RoomsMixin(_SessionMixinBase):
         payload = self.transport.get("/chat/rooms", params=clean_params(params))
         return extract_items(payload, "rooms")
 
-    def join_room(self, room_id: str) -> JsonDict:
+    def join_room(self, room_id: str) -> RoomEnvelopeDict:
         """Membership is required before a socket can receive room messages."""
 
         return self.transport.post(
@@ -67,7 +76,7 @@ class RoomsMixin(_SessionMixinBase):
             self.transport.get(f"/chat/rooms/preview/{quote_segment(slug_or_id)}")
         )
 
-    def create_room(self, name: str, **fields: Any) -> JsonDict:
+    def create_room(self, name: str, **fields: Any) -> RoomEnvelopeDict:
         """``POST /chat/rooms`` — create a group or channel."""
 
         body = {**fields, "name": name}
@@ -79,7 +88,7 @@ class RoomsMixin(_SessionMixinBase):
         *,
         dry_run: bool = False,
         successor_id: Optional[str] = None,
-    ) -> JsonDict:
+    ) -> AckDict:
         """Leave a room; the owner must name a successor."""
 
         body = {"successorId": str(successor_id)} if successor_id else {}
@@ -90,7 +99,7 @@ class RoomsMixin(_SessionMixinBase):
             json_body=body,
         )
 
-    def delete_room(self, room_id: str) -> JsonDict:
+    def delete_room(self, room_id: str) -> AckDict:
         return self.transport.delete(self._room_path(room_id))
 
     def room_media(self, room_id: str, **params: Any) -> List[FileDict]:
@@ -195,15 +204,15 @@ class RoomsMixin(_SessionMixinBase):
             )
         )
 
-    def room_unread(self, room_id: str) -> JsonDict:
+    def room_unread(self, room_id: str) -> UnseenCountDict:
         return data_of(self.transport.get(self._room_path(room_id, "/unread")))
 
-    def mark_room_read(self, room_id: str) -> JsonDict:
+    def mark_room_read(self, room_id: str) -> AckDict:
         return self.transport.post(
             self._room_path(room_id, "/update-last-read"), json_body={}
         )
 
-    def mark_all_seen(self, room_id: str) -> JsonDict:
+    def mark_all_seen(self, room_id: str) -> AckDict:
         return self.transport.post(
             self._room_path(room_id, "/mark-all-seen"), json_body={}
         )
@@ -255,7 +264,7 @@ class RoomsMixin(_SessionMixinBase):
             return data["room"]
         return data
 
-    def room_init(self, room_id: str, *, members_limit: int = 10) -> JsonDict:
+    def room_init(self, room_id: str, *, members_limit: int = 10) -> RoomInitDict:
         """``GET /chat/rooms/:id/init`` — room, VC state, ``myRole`` and more."""
 
         payload = data_of(
@@ -264,9 +273,9 @@ class RoomsMixin(_SessionMixinBase):
                 params={"membersLimit": max(1, int(members_limit))},
             )
         )
-        return payload or {}
+        return cast(RoomInitDict, payload or {})
 
-    def room_state(self, room_id: str, *, members_limit: int = 10) -> JsonDict:
+    def room_state(self, room_id: str, *, members_limit: int = 10) -> RoomDict:
         """The room record from ``/init`` (caller's ``myRole``/``myPermissions``)."""
 
         payload = self.room_init(room_id, members_limit=members_limit)

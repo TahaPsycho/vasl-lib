@@ -5,7 +5,13 @@ from __future__ import annotations
 from typing import Any, Dict, List, Mapping, Optional
 
 from ..signing import quote_segment
-from ..types import JsonDict, PlaylistDict, TrackDict
+from ..types import (
+    JsonDict,
+    ListeningStateDict,
+    MusicSearchExtendedDict,
+    PlaylistDict,
+    TrackDict,
+)
 from ..utils import clean_params, data_of, extract_items
 from .common import _ids, _SessionMixinBase
 
@@ -59,7 +65,9 @@ class MusicMixin(_SessionMixinBase):
             )
         )
 
-    def music_search_extended(self, query: str, **params: Any) -> JsonDict:
+    def music_search_extended(
+        self, query: str, **params: Any
+    ) -> MusicSearchExtendedDict:
         """Full search with the server's filters and shelves."""
 
         return data_of(
@@ -139,9 +147,16 @@ class MusicMixin(_SessionMixinBase):
     def mutual_vaslers_listening(self) -> JsonDict:
         return data_of(self.transport.get("/music/mutual-vaslers-listening"))
 
-    def listen_along(self, song_id: str) -> JsonDict:
+    def listen_along(self, user_id: str) -> ListeningStateDict:
+        """Live listening state (``GET …/listen-along/:userId``).
+
+        Pass a numeric user id. On the live server only the caller's own id
+        returns state; other ids answer ``404 User not found`` even when the
+        target has a listening status or is a vasler.
+        """
+
         return data_of(
-            self.transport.get(f"/music/listen-along/{quote_segment(song_id)}")
+            self.transport.get(f"/music/listen-along/{quote_segment(user_id)}")
         )
 
     def my_lyrics_submissions(self, song_id: str) -> JsonDict:

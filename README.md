@@ -354,7 +354,7 @@ async def main():
 asyncio.run(main())
 ```
 
-`AsyncDevClient` و `AsyncRealtime` هم همین الگو را دارند. متدهای پرکاربرد روی `AsyncTransport` (`httpx.AsyncClient`) نیتیو اجرا می‌شوند: پروفایل/شبکهٔ اجتماعی، روم‌ها و نقش‌ها، ارسال/ویرایش/واکنش پیام، فید/فایل‌ها، موزیک، نوتیفیکیشن‌ها، آپلود و همهٔ namespaceهای `AsyncDevClient` (`search`، `vasls`، `music`، `users`، `chat`، `uploads`، `notifications`)؛ متدهای کم‌کاربرد باقی‌مانده همچنان به‌صورت coroutine در ترد کارگر در دسترس‌اند. مثل نسخهٔ sync، اگر `display_name` و `password` بدهید توکن منقضی JWT پیش از اتصال/اتصال مجدد realtime و پس از ۴۰۱ خودکار تازه می‌شود (`refresh_token()`، `token_refresh_margin=60`). نصب: `pip install "vasl-sdk[async]"`.
+`AsyncDevClient` و `AsyncRealtime` هم همین الگو را دارند. تقریباً همهٔ متدهای `AsyncSessionClient` روی `AsyncTransport` (`httpx.AsyncClient`) نیتیو اجرا می‌شوند: ورود/ثبت‌نام/احراز هویت، پروفایل و شبکهٔ اجتماعی، روم‌ها و مدیریت روم، چت (از جمله ارسال فایل/ویس/ویدیو نوت و استیکر/GIF/نظرسنجی/پیام زمان‌بندی‌شده)، فید/فایل‌ها/کامنت/استوری، موزیک و پلی‌لیست‌ها، نوتیفیکیشن‌ها، آپلودها و همهٔ namespaceهای `AsyncDevClient`؛ تنها دو تابع دانلود blob (`file_source` و `chat_image_copy`) همچنان در ترد کارگر اجرا می‌شوند. مثل نسخهٔ sync، اگر `display_name` و `password` بدهید توکن منقضی JWT پیش از اتصال/اتصال مجدد realtime و پس از ۴۰۱ خودکار تازه می‌شود (`refresh_token()`، `token_refresh_margin=60`). نصب: `pip install "vasl-sdk[async]"`.
 
 ---
 
@@ -496,8 +496,8 @@ result = client.upload(
 
 ## تازه‌های ۰.۳.۰
 
-- **نسخهٔ Async:** `AsyncSessionClient`، `AsyncDevClient`، `AsyncRealtime` و `AsyncVaslBot` با `httpx.AsyncClient` (`pip install "vasl-sdk[async]"`). متدهای پرکاربرد (ورود، احراز هویت، پروفایل/شبکهٔ اجتماعی، روم‌ها، چت، فید/فایل‌ها، موزیک، نوتیفیکیشن‌ها، آپلود، صفحه‌بندی و همهٔ namespaceهای `AsyncDevClient`) روی `httpx` نیتیو و async هستند؛ متدهای کم‌کاربرد باقی‌مانده همچنان در ترد کارگر اجرا می‌شوند.
-- **تایپ‌های دقیق‌تر:** `vasl.types` شکل‌های `TypedDict` برای کاربر، اتاق، پیام، فایل، ترک، واسل، پلی‌لیست، کامنت، سشن، نوتیفیکیشن، پاسخ‌های آپلود/سهمیه/محدودیت، رویدادهای Realtime و ACKهای سوکت دارد و برای پاسخ‌های عمومی `JsonDict` تعریف شده است. همهٔ متدهای عمومی `SessionClient`، `DevClient` و کلاینت‌های async نیتیو نوع بازگشتی صریح دارند (بدون `Any` خالی)؛ `Realtime.on()`/`AsyncRealtime.on()` هندلرهای رایج را تایپ می‌کنند و `mypy vasl` در CI اجرا می‌شود.
+- **نسخهٔ Async:** `AsyncSessionClient`، `AsyncDevClient`، `AsyncRealtime` و `AsyncVaslBot` با `httpx.AsyncClient` (`pip install "vasl-sdk[async]"`). تقریباً همهٔ متدهای `AsyncSessionClient` (ورود/ثبت‌نام، پروفایل/شبکهٔ اجتماعی، روم‌ها و مدیریت روم، چت، فید/فایل‌ها/استوری، موزیک، نوتیفیکیشن‌ها، آپلود، صفحه‌بندی) و همهٔ namespaceهای `AsyncDevClient` روی `httpx` نیتیو و async هستند؛ تنها `file_source` و `chat_image_copy` همچنان در ترد کارگر اجرا می‌شوند.
+- **تایپ‌های دقیق‌تر:** `vasl.types` شکل‌های `TypedDict` برای کاربر، اتاق، پیام، فایل، ترک، واسل، پلی‌لیست، کامنت، سشن، نوتیفیکیشن، پاسخ‌های آپلود/سهمیه/محدودیت، رویدادهای Realtime و ACKهای سوکت دارد و برای پاسخ‌های عمومی `JsonDict` تعریف شده است. همهٔ متدهای عمومی `SessionClient`، `DevClient` و کلاینت‌های async نیتیو نوع بازگشتی صریح دارند (بدون `Any` خالی)؛ `Realtime.on()`/`AsyncRealtime.on()` هندلرهای رایج و رویدادهای صوتی/مدیریت ویس را تایپ می‌کنند (`vc:join` ← `VcJoinAckDict` و `vc:leave`/`rtc:offer`/`rtc:answer`/`rtc:ice-candidate` ← `VoiceEventDict`) و `mypy vasl` در CI اجرا می‌شود.
 - **هلپرهای صفحه‌بندی:** `SessionClient.paginate()`، `iter_rooms()` و `iter_messages()`.
 - **آپلود مقاوم‌تر:** retry برای `PUT`، callback پیشرفت `progress(sent, total)` و پارامتر `retries=` در آپلود هر دو کلاینت.
 - **CLI بهتر:** دستورهای `upload`، `download`، `messages`، `logout` و `rooms --all`؛ توکن در keyring سیستم با fallback فایل `0600`.

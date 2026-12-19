@@ -6,7 +6,14 @@ from typing import Any, Callable, List, Optional
 
 from ..models import UploadResult
 from ..signing import quote_segment
-from ..types import CommentDict, JsonDict, VaslDict
+from ..types import (
+    AckDict,
+    CommentDict,
+    FileDict,
+    JsonDict,
+    UploadPresignDict,
+    VaslDict,
+)
 from ..uploads import read_source, upload_file
 from ..utils import clean_params, data_of, extract_items
 from .common import _ids, _read_blob, _SessionMixinBase
@@ -35,17 +42,17 @@ class FilesMixin(_SessionMixinBase):
             )
         )
 
-    def mark_files_seen(self, file_ids: Any) -> JsonDict:
+    def mark_files_seen(self, file_ids: Any) -> AckDict:
         """Mark feed posts as viewed (drives the unseen badge)."""
 
         return self.transport.post("/files/seen", json_body={"fileIds": _ids(file_ids)})
 
-    def mark_following_seen(self, user_ids: Any) -> JsonDict:
+    def mark_following_seen(self, user_ids: Any) -> AckDict:
         return self.transport.post(
             "/files/following/seen", json_body={"userIds": _ids(user_ids)}
         )
 
-    def post_text(self, **fields: Any) -> JsonDict:
+    def post_text(self, **fields: Any) -> VaslDict:
         """Create a text vasl (``POST /files/text``) with an opaque body.
 
         The web client forwards the object it already assembled
@@ -61,7 +68,7 @@ class FilesMixin(_SessionMixinBase):
 
         return self.transport.post("/files/refresh-feed")
 
-    def presign_thumbnail(self, **fields: Any) -> JsonDict:
+    def presign_thumbnail(self, **fields: Any) -> UploadPresignDict:
         """Presign a thumbnail upload; the app's fields are sent unchanged."""
 
         return data_of(
@@ -148,10 +155,10 @@ class FilesMixin(_SessionMixinBase):
     def cancel_video_edit(self, job_id: str) -> JsonDict:
         return self.transport.delete(f"/files/video-edit/{quote_segment(job_id)}")
 
-    def file(self, file_id: str) -> JsonDict:
+    def file(self, file_id: str) -> FileDict:
         return data_of(self.transport.get(f"/files/{quote_segment(file_id)}"))
 
-    def delete_file(self, file_id: str) -> JsonDict:
+    def delete_file(self, file_id: str) -> AckDict:
         return self.transport.delete(f"/files/{quote_segment(file_id)}")
 
     def replace_file_media(self, file_id: str, **fields: Any) -> JsonDict:
@@ -178,24 +185,24 @@ class FilesMixin(_SessionMixinBase):
     def share_link(self, file_id: str) -> JsonDict:
         return self.transport.get(f"/files/{quote_segment(file_id)}/share-link")
 
-    def like_file(self, file_id: str) -> JsonDict:
+    def like_file(self, file_id: str) -> AckDict:
         """Toggle a like on a vasl (``POST /files/:id/like``)."""
 
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/like", json_body={}
         )
 
-    def unlike_file(self, file_id: str) -> JsonDict:
+    def unlike_file(self, file_id: str) -> AckDict:
         """Remove the like (idempotent ``DELETE``)."""
 
         return self.transport.delete(f"/files/{quote_segment(file_id)}/like")
 
-    def upvote_file(self, file_id: str) -> JsonDict:
+    def upvote_file(self, file_id: str) -> AckDict:
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/upvote", json_body={}
         )
 
-    def downvote_file(self, file_id: str) -> JsonDict:
+    def downvote_file(self, file_id: str) -> AckDict:
         return self.transport.post(
             f"/files/{quote_segment(file_id)}/downvote", json_body={}
         )
@@ -206,7 +213,7 @@ class FilesMixin(_SessionMixinBase):
         )
         return extract_items(payload, "users", "voters")
 
-    def vote_file_poll(self, file_id: str, option_index: int) -> JsonDict:
+    def vote_file_poll(self, file_id: str, option_index: int) -> AckDict:
         """Vote on a post's poll; the app sends the zero-based option index."""
 
         return self.transport.post(
@@ -220,7 +227,7 @@ class FilesMixin(_SessionMixinBase):
         )
         return extract_items(payload, "files", "vasls")
 
-    def revasl_quick(self, file_id: str, **fields: Any) -> JsonDict:
+    def revasl_quick(self, file_id: str, **fields: Any) -> VaslDict:
         """Re-vasl a post with no extra text (the app's one-tap button)."""
 
         return self.transport.post(

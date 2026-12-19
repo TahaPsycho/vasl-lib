@@ -11,12 +11,13 @@ token or HMAC-signed API key), retries safe requests with backoff, honours
 from __future__ import annotations
 
 import json
+import os
 import random
 import threading
 import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Iterator, Optional
 from urllib.parse import urlsplit
 
 import requests
@@ -478,7 +479,7 @@ class Transport:
 
 def put_object(
     upload_url: str,
-    data: bytes,
+    data: Any,
     content_type: str,
     *,
     timeout: float = 120.0,
@@ -488,27 +489,52 @@ def put_object(
     chunk_size: int = 262144,
     progress: Optional[Callable[[int, int], Any]] = None,
 ) -> int:
-    """PUT bytes to a presigned storage URL (no auth header — the URL carries it).
+    """PUT bytes or a filesystem path to a presigned storage URL.
 
+    No auth header is sent — the URL carries the authorization. A path is
+    streamed in ``chunk_size`` pieces from disk and sent with an explicit
+    ``Content-Length`` (no full-file read, no chunked transfer encoding).
     Retries transient failures (network errors, ``408``, ``429`` and ``5xx``)
-    from byte zero. When ``progress`` is given it is called as
-    ``progress(bytes_sent, total_bytes)`` while the body streams in
-    ``chunk_size`` pieces, and once with the final totals after success.
+    from byte zero; a file is reopened on each attempt. When ``progress`` is
+    given it is called as ``progress(bytes_sent, total_bytes)`` while the body
+    streams and once with the final totals after success.
     """
 
-    total = len(data)
+    step = max(1, int(chunk_size))
+    path: Optional[str] = None
+    payload: Optional[bytes] = None
+    if isinstance(data, (bytes, bytearray)):
+        payload = bytes(data)
+        total = len(payload)
+    elif hasattr(data, "read"):
+        raw = data.read()
+        payload = bytes(raw)
+        total = len(payload)
+    else:
+        path = os.fspath(data)
+        total = os.path.getsize(path)
     owns_session = session is None
     sender = session if session is not None else requests.Session()
     attempts = max(1, int(retries) + 1)
-    headers = {"Content-Type": content_type}
-    streamed = progress is not None and total > 0
-    if streamed:
-        headers["Content-Length"] = str(total)
+    headers = {"Content-Type": content_type, "Content-Length": str(total)}
+    streamed = path is not None or (progress is not None and total > 0)
 
-    def body():
+    def body() -> Iterator[bytes]:
         sent = 0
-        for start in range(0, total, max(1, int(chunk_size))):
-            chunk = data[start : start + max(1, int(chunk_size))]
+        if path is not None:
+            with open(path, "rb") as handle:
+                while True:
+                    chunk = handle.read(step)
+                    if not chunk:
+                        break
+                    sent += len(chunk)
+                    if progress is not None:
+                        progress(sent, total)
+                    yield chunk
+            return
+        assert payload is not None
+        for start in range(0, total, step):
+            chunk = payload[start : start + step]
             sent += len(chunk)
             if progress is not None:
                 progress(sent, total)
@@ -539,7 +565,7 @@ def put_object(
             try:
                 response = sender.put(
                     upload_url,
-                    data=(body() if streamed else data),
+                    data=(body() if streamed else payload),
                     headers=dict(headers),
                     timeout=timeout,
                 )

@@ -12,6 +12,7 @@ only when the server rejects it as invalid.
 
 from __future__ import annotations
 
+import os
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from .errors import APIError, ValidationError
@@ -19,7 +20,7 @@ from .http import Transport, put_object
 from .models import UploadResult
 from .utils import data_of, guess_mime, guess_name, parse_file_id, parse_presign
 
-__all__ = ["read_source", "upload_file"]
+__all__ = ["read_source", "read_source_meta", "upload_file"]
 
 
 def read_source(source: Any, filename: Optional[str] = None) -> Tuple[bytes, str, str]:
@@ -28,11 +29,49 @@ def read_source(source: Any, filename: Optional[str] = None) -> Tuple[bytes, str
     if isinstance(source, (bytes, bytearray)):
         data = bytes(source)
         name = guess_name(filename or "upload.bin")
+    elif hasattr(source, "read"):
+        raw = source.read()
+        data = raw if isinstance(raw, bytes) else bytes(str(raw), "utf-8")
+        name = guess_name(
+            filename or getattr(source, "name", "upload.bin") or "upload.bin"
+        )
     else:
         with open(source, "rb") as handle:
             data = handle.read()
         name = guess_name(filename or str(source))
     return data, name, guess_mime(name)
+
+
+def read_source_meta(
+    source: Any, filename: Optional[str] = None
+) -> Tuple[Any, str, str, int]:
+    """Return ``(payload, safe_filename, detected_mime, size)``.
+
+    A filesystem path is returned unchanged with its size from ``os.stat`` so
+    large files can stream from disk without loading them into memory. Bytes
+    pass through as ``bytes``. ``read_source`` still returns bytes for callers
+    that need a multipart payload.
+    """
+
+    if isinstance(source, (bytes, bytearray)):
+        data = bytes(source)
+        name = guess_name(filename or "upload.bin")
+        return data, name, guess_mime(name), len(data)
+    if hasattr(source, "read"):
+        raw = source.read()
+        data = (
+            bytes(raw)
+            if isinstance(raw, (bytes, bytearray))
+            else bytes(str(raw), "utf-8")
+        )
+        name = guess_name(
+            filename or getattr(source, "name", "upload.bin") or "upload.bin"
+        )
+        return data, name, guess_mime(name), len(data)
+    path = os.fspath(source)
+    size = os.stat(path).st_size
+    name = guess_name(filename or str(source))
+    return path, name, guess_mime(name), size
 
 
 def _with_fallback(
@@ -77,15 +116,15 @@ def upload_file(
     the storage PUT is retried up to ``retries`` times on transient failures.
     """
 
-    data, name, detected = read_source(source, filename)
+    data, name, detected, size = read_source_meta(source, filename)
     content_type = mime_type or detected
 
-    camel = {"filename": name, "mimeType": content_type, "fileSize": len(data)}
+    camel = {"filename": name, "mimeType": content_type, "fileSize": size}
     if snake_case:
         primary = {
             "filename": name,
             "mime_type": content_type,
-            "file_size": len(data),
+            "file_size": size,
         }
         presign = _with_fallback(transport, presign_path, primary, camel)
     else:
@@ -129,7 +168,7 @@ def upload_file(
         public_url=public_url,
         key=key,
         content_type=content_type,
-        size=len(data),
+        size=size,
         presign=presign,
         finalize=finalize,
     )

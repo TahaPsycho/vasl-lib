@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import io
 import os
+import threading
 from typing import Any, Callable, Dict, Iterator, List, Optional, Union, cast
 from urllib.parse import urlencode, urlsplit
 
@@ -44,7 +45,7 @@ from .types import (
     RoomDict,
     SessionDict,
 )
-from .utils import extract_items, jwt_claims
+from .utils import extract_items, jwt_claims, token_expiring_soon
 
 __all__ = ["SessionClient"]
 
@@ -94,7 +95,16 @@ class SessionClient(
         min_interval: float = 0.0,
         jitter: float = 0.25,
         log: Optional[Callable[[Dict[str, Any]], Any]] = None,
+        auto_relogin: bool = False,
+        display_name: Optional[str] = None,
+        password: Optional[str] = None,
+        token_refresh_margin: float = 60.0,
     ) -> None:
+        self.auto_relogin = bool(auto_relogin)
+        self.token_refresh_margin = max(0.0, float(token_refresh_margin))
+        self._display_name: Optional[str] = display_name
+        self._password: Optional[str] = password
+        self._auth_lock = threading.Lock()
         self.base_url = (base_url or SESSION_API_BASE).rstrip("/")
         self.cdn_base = (cdn_base or CDN_BASE).rstrip("/")
         self.captcha_base = captcha_base
@@ -115,6 +125,12 @@ class SessionClient(
             )
         self.transport = transport
         self._raw_session = session
+        if (
+            self.auto_relogin
+            and getattr(self.transport, "on_auth_error", None) is None
+            and hasattr(self.transport, "on_auth_error")
+        ):
+            self.transport.on_auth_error = self._refresh_after_auth_error
 
     # -- identity ----------------------------------------------------------
 
@@ -138,7 +154,72 @@ class SessionClient(
         value = claims.get("id") or claims.get("userId") or claims.get("sub")
         return str(value) if value is not None else None
 
+    def set_credentials(self, display_name: str, password: str) -> None:
+        """Store credentials in memory for :attr:`auto_relogin`."""
+
+        self._display_name = display_name
+        self._password = password
+
+    def _remember_credentials(self, display_name: str, password: str) -> None:
+        if self.auto_relogin:
+            self._display_name = display_name
+            self._password = password
+
+    def refresh_token(
+        self, *, force: bool = False, stale_token: Optional[str] = None
+    ) -> Optional[str]:
+        """Return a usable token, re-logging in with stored credentials when needed.
+
+        Used by :attr:`auto_relogin`. A lock makes concurrent callers share one
+        password login. If ``stale_token`` is no longer current, another caller
+        already refreshed it. Tokens without an ``exp`` claim are left alone
+        unless ``force=True`` is passed. Without stored credentials the current
+        token (possibly ``None``) is returned unchanged.
+        """
+
+        with self._auth_lock:
+            token = self.token
+            if token and stale_token is not None and token != stale_token:
+                return token
+            if (
+                token
+                and not force
+                and not token_expiring_soon(token, self.token_refresh_margin)
+            ):
+                return token
+            if not (self._display_name and self._password):
+                return token
+            self.login(
+                self._display_name,
+                self._password,
+                workers=self.captcha_workers,
+            )
+            return self.token
+
+    def _refresh_after_auth_error(self, stale_token: Optional[str] = None) -> bool:
+        """Re-login after a rejected request; True when a token is available."""
+
+        if not (self.auto_relogin and self._display_name and self._password):
+            return False
+        try:
+            token = self.refresh_token(force=True, stale_token=stale_token)
+        except Exception:
+            return False
+        return bool(token)
+
     def require_token(self) -> str:
+        if not self.token:
+            raise AuthenticationError("no session token: pass token= or call login()")
+        if (
+            self.auto_relogin
+            and self._display_name
+            and self._password
+            and token_expiring_soon(self.token, self.token_refresh_margin)
+        ):
+            try:
+                self.refresh_token()
+            except Exception:
+                pass
         if not self.token:
             raise AuthenticationError("no session token: pass token= or call login()")
         return self.token
@@ -185,6 +266,7 @@ class SessionClient(
                 "login response did not contain a token", payload=payload
             )
         self.set_token(token)
+        self._remember_credentials(display_name, password)
         return cast(
             AuthLoginDict, payload if isinstance(payload, dict) else {"token": token}
         )
@@ -212,6 +294,7 @@ class SessionClient(
         token = self._extract_token(payload)
         if token:
             self.set_token(token)
+            self._remember_credentials(display_name, password)
         return cast(AuthLoginDict, payload) if isinstance(payload, dict) else {}
 
     @staticmethod

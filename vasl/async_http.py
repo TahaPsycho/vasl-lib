@@ -18,7 +18,7 @@ import random
 import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from typing import Any, Callable, Dict, Optional
+from typing import Any, AsyncIterator, Callable, Dict, Optional
 from urllib.parse import urlsplit
 
 from .config import USER_AGENT
@@ -78,7 +78,7 @@ class AsyncTransport:
     def client(self) -> Any:
         if self._client is None:
             try:
-                import httpx  # type: ignore
+                import httpx
             except ImportError as exc:  # pragma: no cover - depends on extras
                 raise TransportError(
                     'async support needs httpx: pip install "vasl-sdk[async]"'
@@ -230,6 +230,7 @@ class AsyncTransport:
         params: Optional[Dict[str, Any]] = None,
         json_body: Any = _UNSET,
         data: Any = None,
+        files: Any = None,
         headers: Optional[Dict[str, str]] = None,
         auth: bool = True,
         timeout: Optional[float] = None,
@@ -242,7 +243,9 @@ class AsyncTransport:
         sign_path = self._wire_path(path_query)
 
         body: Optional[bytes]
-        if json_body is not _UNSET:
+        if files is not None:
+            body = None
+        elif json_body is not _UNSET:
             body = json.dumps(
                 json_body, ensure_ascii=False, separators=(",", ":")
             ).encode("utf-8")
@@ -270,17 +273,20 @@ class AsyncTransport:
                 method, sign_path, body or b"", headers, auth
             )
             stale_token = self._bearer_token(request_headers) if auth else None
-            if json_body is not _UNSET:
+            if json_body is not _UNSET and files is None:
                 request_headers.setdefault("Content-Type", "application/json")
             started = time.monotonic()
+            request_kwargs: Dict[str, Any] = {
+                "headers": request_headers,
+                "timeout": timeout or self.timeout,
+            }
+            if files is not None:
+                request_kwargs["data"] = data
+                request_kwargs["files"] = files
+            else:
+                request_kwargs["content"] = body
             try:
-                response = await sender.request(
-                    method,
-                    url,
-                    content=body,
-                    headers=request_headers,
-                    timeout=timeout or self.timeout,
-                )
+                response = await sender.request(method, url, **request_kwargs)
             except VaslError:
                 raise
             except Exception as exc:
@@ -470,7 +476,7 @@ async def put_object_async(
     owns_client = client is None
     if owns_client:
         try:
-            import httpx  # type: ignore
+            import httpx
         except ImportError as exc:  # pragma: no cover - depends on extras
             raise TransportError(
                 'async support needs httpx: pip install "vasl-sdk[async]"'
@@ -481,10 +487,10 @@ async def put_object_async(
     attempts = max(1, int(retries) + 1)
     headers = {"Content-Type": content_type, "Content-Length": str(total)}
 
-    def body():
+    def body() -> AsyncIterator[bytes]:
         if payload is not None:
 
-            async def chunks():
+            async def chunks() -> AsyncIterator[bytes]:
                 sent = 0
                 for start in range(0, total, step):
                     chunk = payload[start : start + step]
@@ -498,7 +504,7 @@ async def put_object_async(
         assert path is not None
         file_path = path
 
-        async def file_chunks():
+        async def file_chunks() -> AsyncIterator[bytes]:
             handle = await asyncio.to_thread(open, file_path, "rb")
             sent = 0
             try:
@@ -522,7 +528,10 @@ async def put_object_async(
             content: Any = b"" if total == 0 else body()
             try:
                 response = await sender.put(
-                    upload_url, content=content, headers=dict(headers)
+                    upload_url,
+                    content=content,
+                    headers=dict(headers),
+                    timeout=timeout,
                 )
             except Exception as exc:
                 if attempt + 1 >= attempts or not _is_transport_exception(exc):

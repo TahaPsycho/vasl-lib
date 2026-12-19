@@ -42,6 +42,7 @@ from .types import (
     SendMessageAckDict,
     TypingEventDict,
     VcJoinAckDict,
+    VoiceEventDict,
 )
 from .utils import inject_stereo_fmtp, jwt_claims
 
@@ -65,7 +66,7 @@ class Realtime:
         logger: Optional[Callable[..., Any]] = None,
     ) -> None:
         try:
-            import socketio  # type: ignore
+            import socketio
         except ImportError as exc:  # pragma: no cover - depends on extras
             raise RealtimeUnavailableError(
                 'realtime support needs python-socketio: pip install "vasl-sdk[realtime]"'
@@ -158,7 +159,8 @@ class Realtime:
 
     @overload
     def on(
-        self, event: Literal["typing"]
+        self,
+        event: Literal["typing", "typing-start", "typing-stop", "peer-typing"],
     ) -> Callable[
         [Callable[[TypingEventDict], Any]], Callable[[TypingEventDict], Any]
     ]: ...
@@ -177,6 +179,24 @@ class Realtime:
     ) -> Callable[
         [Callable[[RoomModerationEventDict], Any]],
         Callable[[RoomModerationEventDict], Any],
+    ]: ...
+
+    @overload
+    def on(
+        self, event: Literal["vc:join"]
+    ) -> Callable[[Callable[[VcJoinAckDict], Any]], Callable[[VcJoinAckDict], Any]]: ...
+
+    @overload
+    def on(
+        self,
+        event: Literal[
+            "vc:leave",
+            "rtc:offer",
+            "rtc:answer",
+            "rtc:ice-candidate",
+        ],
+    ) -> Callable[
+        [Callable[[VoiceEventDict], Any]], Callable[[VoiceEventDict], Any]
     ]: ...
 
     @overload
@@ -387,7 +407,22 @@ class Realtime:
             self.log(f"[realtime] send rejected: {detail[:200] or ack!r}")
 
     def typing(self, room_id: str, *, timeout: float = 4.0) -> AckDict:
-        return self._call("typing", {"roomId": room_id}, timeout=timeout)
+        """Signal ``typing-start`` like the web app.
+
+        The server does not ACK this event, so it is emitted without waiting.
+        ``timeout`` is kept for backwards-compatible call sites.
+        """
+
+        engine_state = getattr(getattr(self._sio, "eio", None), "state", None)
+        if not self.connected and engine_state != "connected":
+            raise TransportError("realtime socket is not connected")
+        try:
+            self._sio.emit("typing-start", {"roomId": room_id})
+        except Exception as exc:
+            raise TransportError(
+                f"typing-start failed: {type(exc).__name__}: {exc}"
+            ) from exc
+        return {"ok": True}
 
     # -- voice signalling --------------------------------------------------
 

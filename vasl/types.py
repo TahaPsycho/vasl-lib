@@ -26,7 +26,6 @@ __all__ = [
     "ReactionDict",
     "FileDict",
     "FileAudioMetadataDict",
-    "PublicUrlDict",
     "UploadPresignInnerDict",
     "UploadPresignDataDict",
     "UploadPresignDict",
@@ -36,7 +35,6 @@ __all__ = [
     "UploadQuotaDict",
     "AuthSessionDict",
     "AuthLoginDict",
-    "SearchPageDict",
     "NotificationDict",
     "UnseenCountDict",
     "AckDict",
@@ -47,6 +45,26 @@ __all__ = [
     "DevLimitsDict",
     "DevHealthDict",
     "DevMeDict",
+    "RoomEnvelopeDict",
+    "RoomStateDict",
+    "RoomInitDict",
+    "GamePlayerDict",
+    "GameDict",
+    "GameActionDict",
+    "PollOptionDict",
+    "PollDict",
+    "PollVoteDict",
+    "PollStatesDict",
+    "StickerDict",
+    "StickerListDict",
+    "GifDict",
+    "GifListDict",
+    "ChatTabOrderDict",
+    "ChatFolderDict",
+    "ChatFoldersDict",
+    "PinnedVaslsDict",
+    "ListeningStateDict",
+    "MusicSearchExtendedDict",
     "MessageEventDict",
     "TypingEventDict",
     "RoomModerationEventDict",
@@ -60,8 +78,6 @@ __all__ = [
 
 #: ISO-8601 timestamp string returned by the API.
 Timestamp = str
-#: Mongo-style object id or prefixed room/file id.
-ObjectId = str
 #: Generic JSON object response for endpoints without a dedicated shape.
 JsonDict = Dict[str, Any]
 
@@ -115,6 +131,13 @@ class RoomDict(TypedDict, total=False):
     permissions: str
     lastMessage: Optional["MessageDict"]
     unreadCount: int
+    isPrivate: bool
+    memberLimit: int
+    currentUsers: int
+    customId: Optional[str]
+    settings: JsonDict
+    myPermissions: str
+    members: List["RoomMemberDict"]
     createdAt: Timestamp
 
 
@@ -155,7 +178,7 @@ class VaslDict(TypedDict, total=False):
     description: str
     content: str
     type: str
-    media: Dict[str, Any]
+    media: JsonDict
     file: "FileDict"
     files: List["FileDict"]
     author: UserDict
@@ -329,15 +352,18 @@ class MessageDict(TypedDict, total=False):
     messageType: str
     sender: UserDict
     replyTo: Union[ReplyRefDict, str]
-    reply_to: Dict[str, Any]
+    reply_to: JsonDict
     file: FileDict
     vaslId: str
-    vaslShare: Dict[str, Any]
-    vasl_share: Dict[str, Any]
+    vaslShare: JsonDict
+    vasl_share: JsonDict
     attachments: List[AttachmentDict]
     reactions: List[ReactionDict]
-    poll: Dict[str, Any]
-    location: Dict[str, Any]
+    poll: Optional["PollDict"]
+    game: Optional["GameDict"]
+    chosen: List[int]
+    disabledByBan: bool
+    location: JsonDict
     isEdited: bool
     isDeleted: bool
     deleted: bool
@@ -345,15 +371,6 @@ class MessageDict(TypedDict, total=False):
     seenCount: int
     createdAt: Timestamp
     updatedAt: Timestamp
-
-
-class PublicUrlDict(TypedDict, total=False):
-    """Shape of ``UploadResult.public_url`` metadata when returned as a dict."""
-
-    url: str
-    publicUrl: str
-    public_url: str
-    key: str
 
 
 class UploadPresignInnerDict(TypedDict, total=False):
@@ -416,17 +433,17 @@ class UploadFinalizeDict(TypedDict, total=False):
     publicUrl: str
     public_url: str
     file: FileDict
-    data: Union[FileDict, Dict[str, Any]]
+    data: JsonDict
 
 
 class UploadBatchDict(TypedDict, total=False):
     """``POST /uploads/batch`` response; each item carries its own outcome."""
 
     ok: bool
-    results: List[Union[UploadPresignDict, Dict[str, Any]]]
-    files: List[Union[UploadPresignDict, Dict[str, Any]]]
-    errors: List[Dict[str, Any]]
-    data: Dict[str, Any]
+    results: List[JsonDict]
+    files: List[UploadPresignDict]
+    errors: List[JsonDict]
+    data: JsonDict
 
 
 class UploadResultDict(TypedDict, total=False):
@@ -451,7 +468,7 @@ class UploadQuotaDict(TypedDict, total=False):
     resetAt: Timestamp
     reset_at: Timestamp
     allowedTypes: List[str]
-    data: Dict[str, Any]
+    data: JsonDict
 
 
 class AuthSessionDict(TypedDict, total=False):
@@ -462,7 +479,7 @@ class AuthSessionDict(TypedDict, total=False):
     userId: str
     sid: str
     user: UserDict
-    data: Dict[str, Any]
+    data: JsonDict
 
 
 class AuthLoginDict(TypedDict, total=False):
@@ -474,19 +491,7 @@ class AuthLoginDict(TypedDict, total=False):
     refreshToken: str
     userId: str
     user: UserDict
-    data: Dict[str, Any]
-
-
-class SearchPageDict(TypedDict, total=False):
-    """Any list page returned by search and list endpoints."""
-
-    items: List[Any]
-    next_cursor: Optional[str]
-    nextCursor: Optional[str]
-    has_more: bool
-    total: int
-    offset: int
-    limit: int
+    data: JsonDict
 
 
 class NotificationDict(TypedDict, total=False):
@@ -538,8 +543,8 @@ SendMessageAckDict = TypedDict(
         "_id": str,
         "tempId": str,
         "clientMessageId": str,
-        "data": Union[MessageDict, Dict[str, Any]],
-        "result": Dict[str, Any],
+        "data": Union[MessageDict, JsonDict],
+        "result": JsonDict,
     },
     total=False,
 )
@@ -589,7 +594,7 @@ VcJoinAckDict = TypedDict(
         "existingParticipants": List[VoiceParticipantDict],
         "participants": List[VoiceParticipantDict],
         "roomId": str,
-        "iceServers": List[Dict[str, Any]],
+        "iceServers": List[JsonDict],
     },
     total=False,
 )
@@ -606,7 +611,7 @@ class DevLimitsDict(TypedDict, total=False):
     window: str
     resetAt: Timestamp
     requestsPerMinute: int
-    data: Dict[str, Any]
+    data: JsonDict
 
 
 class DevHealthDict(TypedDict, total=False):
@@ -618,7 +623,7 @@ class DevHealthDict(TypedDict, total=False):
     version: str
     time: Timestamp
     uptime: float
-    data: Dict[str, Any]
+    data: JsonDict
 
 
 class DevMeDict(TypedDict, total=False):
@@ -630,9 +635,216 @@ class DevMeDict(TypedDict, total=False):
     name: str
     level: int
     scopes: List[str]
-    quota: Dict[str, Any]
-    rateLimit: Dict[str, Any]
-    data: Dict[str, Any]
+    quota: JsonDict
+    rateLimit: JsonDict
+    data: JsonDict
+
+
+class RoomEnvelopeDict(AckDict, total=False):
+    """Room write response carrying the created/joined room."""
+
+    room: RoomDict
+    roomId: str
+    joined: bool
+
+
+class RoomStateDict(RoomDict, total=False):
+    """``room_state`` live room snapshot."""
+
+    roomId: str
+    room: RoomDict
+    state: JsonDict
+    settings: JsonDict
+    participants: List[VoiceParticipantDict]
+    memberCount: int
+    onlineCount: int
+
+
+class RoomInitDict(RoomDict, total=False):
+    """``room_init`` response: room, recent messages and paging cursor."""
+
+    roomId: str
+    room: RoomDict
+    messages: List[MessageDict]
+    hasMore: bool
+    nextCursor: Optional[str]
+    total: int
+
+
+class GamePlayerDict(TypedDict, total=False):
+    """One player in a chat game invitation or match."""
+
+    userId: str
+    displayName: str
+    avatar: str
+
+
+class GameDict(TypedDict, total=False):
+    """Game state embedded in a game message (chess, xo, connect4, ...)."""
+
+    gameType: str
+    status: str
+    challenger: GamePlayerDict
+    opponent: Optional[GamePlayerDict]
+    turnUserId: str
+    winnerUserId: str
+    draw: bool
+    seq: int
+    state: JsonDict
+    moves: List[JsonDict]
+    timeControl: JsonDict
+
+
+class GameActionDict(AckDict, total=False):
+    """Invite/accept/move/resign/game response."""
+
+    messageId: str
+    roomId: str
+    game: GameDict
+    data: JsonDict
+
+
+class PollOptionDict(TypedDict, total=False):
+    """One poll option with its vote count."""
+
+    text: str
+    voters: int
+
+
+class PollDict(TypedDict, total=False):
+    """Poll block of a ``messageType == "poll"`` message."""
+
+    question: str
+    options: List[PollOptionDict]
+    totalVoters: int
+    multiple: bool
+    anonymous: bool
+    quiz: bool
+    closed: bool
+    seq: int
+    closedAt: Timestamp
+
+
+class PollVoteDict(AckDict, total=False):
+    """Vote, retract or close poll response."""
+
+    messageId: str
+    roomId: str
+    poll: PollDict
+    chosen: List[int]
+
+
+class PollStatesDict(AckDict, total=False):
+    """``poll_states`` response keyed by message id."""
+
+    polls: Dict[str, PollDict]
+
+
+class StickerDict(TypedDict, total=False):
+    """Saved or searched sticker item."""
+
+    id: str
+    _id: str
+    url: str
+    stickerUrl: str
+    name: str
+    emoji: str
+    packSlug: str
+    itemId: str
+    width: int
+    height: int
+    sortOrder: int
+
+
+class StickerListDict(TypedDict, total=False):
+    """Paginated sticker list response."""
+
+    stickers: List[StickerDict]
+    total: int
+    page: int
+    limit: int
+    hasMore: bool
+    frequent: List[StickerDict]
+
+
+class GifDict(TypedDict, total=False):
+    """GIF provider or saved GIF item."""
+
+    id: str
+    _id: str
+    url: str
+    title: str
+    previewUrl: str
+    width: int
+    height: int
+
+
+class GifListDict(TypedDict, total=False):
+    """GIF search/list response."""
+
+    gifs: List[GifDict]
+    results: List[GifDict]
+    total: int
+    page: int
+    limit: int
+    hasMore: bool
+    nextCursor: Optional[str]
+
+
+class ChatTabOrderDict(TypedDict, total=False):
+    """Saved chat tab order."""
+
+    chatTabOrder: List[str]
+
+
+class ChatFolderDict(TypedDict, total=False):
+    """One chat folder."""
+
+    id: str
+    _id: str
+    name: str
+    roomIds: List[str]
+    sortOrder: int
+
+
+class ChatFoldersDict(TypedDict, total=False):
+    """Chat folders plus tab/folder order."""
+
+    folders: List[ChatFolderDict]
+    order: List[str]
+    chatFolderOrder: List[str]
+    chatTabOrder: List[str]
+
+
+class PinnedVaslsDict(TypedDict, total=False):
+    """Pinned posts response."""
+
+    pinnedVaslIds: List[str]
+    max: int
+
+
+class ListeningStateDict(TypedDict, total=False):
+    """Live listening state returned by ``listen_along``."""
+
+    queue: List[JsonDict]
+    currentIndex: int
+    currentTime: float
+    isPlaying: bool
+    live: bool
+    at: float
+    serverNow: int
+
+
+class MusicSearchExtendedDict(TypedDict, total=False):
+    """Extended music search response with tracks and metadata."""
+
+    songs: List[TrackDict]
+    tracks: List[TrackDict]
+    artists: List[JsonDict]
+    playlists: List[PlaylistDict]
+    total: int
+    hasMore: bool
+    query: str
 
 
 class MessageEventDict(MessageDict, total=False):
@@ -643,7 +855,7 @@ class MessageEventDict(MessageDict, total=False):
 
 
 class TypingEventDict(TypedDict, total=False):
-    """``typing`` realtime payload."""
+    """Typing payloads (``typing``, ``peer-typing``, ``typing-start/stop``)."""
 
     roomId: str
     room: str
@@ -652,6 +864,8 @@ class TypingEventDict(TypedDict, total=False):
     displayName: str
     avatar: str
     isTyping: bool
+    typing: bool
+    type: str
 
 
 class RoomModerationEventDict(TypedDict, total=False):
@@ -720,6 +934,9 @@ VoiceEventDict = TypedDict(
 RealtimeEventName = Literal[
     "new-message",
     "typing",
+    "typing-start",
+    "typing-stop",
+    "peer-typing",
     "room-banned",
     "you-were-removed",
     "room-deleted",
@@ -739,10 +956,13 @@ RealtimeEventMap = TypedDict(
     {
         "new-message": MessageEventDict,
         "typing": TypingEventDict,
+        "typing-start": TypingEventDict,
+        "typing-stop": TypingEventDict,
+        "peer-typing": TypingEventDict,
         "room-banned": RoomModerationEventDict,
         "you-were-removed": RoomModerationEventDict,
         "room-deleted": RoomModerationEventDict,
-        "vc:join": VoiceEventDict,
+        "vc:join": VcJoinAckDict,
         "vc:leave": VoiceEventDict,
         "vc:kicked": RoomModerationEventDict,
         "vc:force-muted": RoomModerationEventDict,
@@ -760,5 +980,5 @@ RealtimeEvent = Union[
     TypingEventDict,
     RoomModerationEventDict,
     VoiceEventDict,
-    Dict[str, Any],
+    VcJoinAckDict,
 ]

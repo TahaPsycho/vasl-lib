@@ -354,7 +354,7 @@ async def main():
 asyncio.run(main())
 ```
 
-`AsyncDevClient` and `AsyncRealtime` follow the same pattern. Common methods run natively on `AsyncTransport` (`httpx.AsyncClient`): profile/social, rooms and roles, sending/editing/reacting, feed/files, music, notifications, uploads, and every `AsyncDevClient` resource namespace (`search`, `vasls`, `music`, `users`, `chat`, `uploads`, `notifications`); rare unported methods stay available as worker-thread coroutines. Like the sync bot, with `display_name` and `password` the bot refreshes an expiring JWT before each realtime connect/reconnect and after a 401 (`refresh_token()`, `token_refresh_margin=60`). Install with `pip install "vasl-sdk[async]"`.
+`AsyncDevClient` and `AsyncRealtime` follow the same pattern. Nearly every `AsyncSessionClient` method runs natively on `AsyncTransport` (`httpx.AsyncClient`): login/register/auth, profile and social, rooms and room admin, chat (including multipart file/voice/video-note sends, stickers/GIFs/polls/scheduled messages), feed/files/comments/stories, music and playlists, notifications, uploads, and every `AsyncDevClient` resource namespace; only the two streaming blob helpers (`file_source` and `chat_image_copy`) remain worker-thread coroutines. Like the sync bot, with `display_name` and `password` the bot refreshes an expiring JWT before each realtime connect/reconnect and after a 401 (`refresh_token()`, `token_refresh_margin=60`). Install with `pip install "vasl-sdk[async]"`.
 
 ---
 
@@ -496,8 +496,8 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 
 ## What's new in 0.3.0
 
-- **Async SDK:** `AsyncSessionClient`, `AsyncDevClient`, `AsyncRealtime` and `AsyncVaslBot` built on `httpx.AsyncClient` (`pip install "vasl-sdk[async]"`). Common methods (login, auth, profile/social, rooms, chat, feed/files, music, notifications, uploads, pagination, and all `AsyncDevClient` resource namespaces) are natively async on `httpx`; rare unported methods remain worker-thread coroutines.
-- **Typed payloads:** `vasl.types` provides `TypedDict` shapes for users, rooms, messages, files, tracks, vasls, playlists, comments, sessions, notifications, upload/quota/limit responses, realtime events and socket ACKs, plus `JsonDict` for generic endpoints. Every public method on `SessionClient`, `DevClient` and the native async clients has an explicit return type (no bare `Any`); `Realtime.on()`/`AsyncRealtime.on()` type common event handlers and `mypy vasl` runs in CI.
+- **Async SDK:** `AsyncSessionClient`, `AsyncDevClient`, `AsyncRealtime` and `AsyncVaslBot` built on `httpx.AsyncClient` (`pip install "vasl-sdk[async]"`). Almost all `AsyncSessionClient` methods (login/register, auth, profile/social, rooms and room admin, chat, feed/files/stories, music, notifications, uploads, pagination) and all `AsyncDevClient` resource namespaces are natively async on `httpx`; only `file_source` and `chat_image_copy` remain worker-thread coroutines.
+- **Typed payloads:** `vasl.types` provides `TypedDict` shapes for users, rooms, messages, files, tracks, vasls, playlists, comments, sessions, notifications, upload/quota/limit responses, realtime events and socket ACKs, plus `JsonDict` for generic endpoints. Every public method on `SessionClient`, `DevClient` and the native async clients has an explicit return type (no bare `Any`); `Realtime.on()`/`AsyncRealtime.on()` type common event handlers, including voice moderation and signaling events (`vc:join` → `VcJoinAckDict`, `vc:leave`/`rtc:offer`/`rtc:answer`/`rtc:ice-candidate` → `VoiceEventDict`), and `mypy vasl` runs in CI.
 - **Pagination helpers:** `SessionClient.paginate()`, `iter_rooms()` and `iter_messages()`.
 - **Resilient uploads:** retrying storage PUT, `progress(sent, total)` callback and `retries=` on both clients' upload methods.
 - **Better CLI:** `upload`, `download`, `messages`, `logout` and `rooms --all`; tokens stored in the system keyring with the 0600 file fallback.
@@ -697,7 +697,7 @@ ruff format --check vasl tests
 mypy vasl
 ```
 
-**317 offline tests:** HMAC signing against fixed test vectors, captcha hashing locally, clients through `FakeSession`, the bot through a fake socket, and the realtime path without the optional dependency. No credentials are required and no request reaches the network.
+**318 offline tests:** HMAC signing against fixed test vectors, captcha hashing locally, clients through `FakeSession`, the bot through a fake socket, and the realtime path without the optional dependency. No credentials are required and no request reaches the network.
 
 Opt-in live contract tests live in `tests/live/` and are skipped by default in public CI. They are read-only and run only with environment variables:
 

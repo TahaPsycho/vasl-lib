@@ -6,9 +6,14 @@ from typing import Any, Dict, List, Optional
 
 from ..signing import quote_segment
 from ..types import (
+    AckDict,
+    ChatFolderDict,
+    ChatFoldersDict,
+    ChatTabOrderDict,
     FileDict,
     JsonDict,
     NotificationDict,
+    PinnedVaslsDict,
     UploadQuotaDict,
     UserDict,
     VaslDict,
@@ -51,7 +56,10 @@ class SocialMixin(_SessionMixinBase):
         return self.transport.delete("/user/profile/music")
 
     def user_profile(self, identifier: str) -> UserDict:
-        """Public profile by user id or display name."""
+        """Public profile by user id (display names are not accepted).
+
+        Use :meth:`user_by_mention` to resolve a display name first.
+        """
 
         return data_of(self.transport.get(f"/user/profile/{quote_segment(identifier)}"))
 
@@ -113,11 +121,11 @@ class SocialMixin(_SessionMixinBase):
         payload = self.transport.get(f"/user/{quote_segment(user_id)}/pinned-vasls")
         return extract_items(payload, "files", "vasls")
 
-    def set_pinned_vasls(self, file_ids: Any) -> JsonDict:
+    def set_pinned_vasls(self, file_ids: Any) -> PinnedVaslsDict:
         """Pin vasls on the profile; the server keeps the order."""
 
         return self.transport.request_json(
-            "PUT", "/user/profile/pinned-vasls", json_body={"fileIds": _ids(file_ids)}
+            "PUT", "/user/profile/pinned-vasls", json_body={"vaslIds": _ids(file_ids)}
         )
 
     def set_display_name(self, name: str) -> JsonDict:
@@ -136,10 +144,10 @@ class SocialMixin(_SessionMixinBase):
             self.transport.get(f"/user/profile/check-name/{quote_segment(name)}")
         )
 
-    def chat_folders(self) -> JsonDict:
+    def chat_folders(self) -> ChatFoldersDict:
         return data_of(self.transport.get("/user/chat-folders"))
 
-    def set_chat_pins(self, room_ids: Any) -> JsonDict:
+    def set_chat_pins(self, room_ids: Any) -> AckDict:
         """Replace the pinned chat list (``PUT /user/chat-pins``)."""
 
         return data_of(
@@ -150,7 +158,7 @@ class SocialMixin(_SessionMixinBase):
             )
         )
 
-    def reorder_chat_tabs(self, tab_ids: Any) -> JsonDict:
+    def reorder_chat_tabs(self, tab_ids: Any) -> ChatTabOrderDict:
         return data_of(
             self.transport.request_json(
                 "PUT",
@@ -159,7 +167,7 @@ class SocialMixin(_SessionMixinBase):
             )
         )
 
-    def create_chat_folder(self, name: str) -> JsonDict:
+    def create_chat_folder(self, name: str) -> ChatFolderDict:
         return data_of(
             self.transport.post("/user/chat-folders", json_body={"name": name})
         )
@@ -170,7 +178,7 @@ class SocialMixin(_SessionMixinBase):
         name: Optional[str] = None,
         *,
         room_ids: Any = None,
-    ) -> JsonDict:
+    ) -> ChatFolderDict:
         """Rename a chat folder and/or replace its rooms.
 
         The app's ``PUT /user/chat-folders/:id`` accepts ``name`` and
@@ -192,7 +200,7 @@ class SocialMixin(_SessionMixinBase):
             )
         )
 
-    def reorder_chat_folders(self, folder_ids: Any) -> JsonDict:
+    def reorder_chat_folders(self, folder_ids: Any) -> ChatFoldersDict:
         return data_of(
             self.transport.request_json(
                 "PUT",
@@ -201,7 +209,7 @@ class SocialMixin(_SessionMixinBase):
             )
         )
 
-    def delete_chat_folder(self, folder_id: str) -> JsonDict:
+    def delete_chat_folder(self, folder_id: str) -> AckDict:
         return self.transport.delete(f"/user/chat-folders/{quote_segment(folder_id)}")
 
     def vaslers(self, user_id: str, page: int = 1) -> JsonDict:

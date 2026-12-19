@@ -42,6 +42,10 @@ nav:
       - HTTP transport: api/http.md
       - Utilities: api/utils.md
       - Async clients: api/async.md
+  - Guides:
+      - Deploying a bot: guides/bots.md
+      - Error handling: guides/errors.md
+      - Migration notes: guides/migration.md
   - CLI: cli.md
   - Changelog: changelog.md
   - Release checklist: release.md

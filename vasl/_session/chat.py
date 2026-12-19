@@ -7,7 +7,18 @@ from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
 from ..signing import quote_segment
-from ..types import JsonDict, MessageDict, ReactionDict
+from ..types import (
+    AckDict,
+    GameActionDict,
+    GifListDict,
+    JsonDict,
+    MessageDict,
+    PollStatesDict,
+    PollVoteDict,
+    ReactionDict,
+    StickerListDict,
+    UploadPresignDict,
+)
 from ..uploads import read_source
 from ..utils import clean_params, data_of
 from .common import _form_fields, _ids, _read_blob, _SessionMixinBase
@@ -47,7 +58,7 @@ class ChatMixin(_SessionMixinBase):
         filename: Optional[str],
         mime_type: Optional[str],
         fields: Dict[str, Any],
-    ) -> JsonDict:
+    ) -> MessageDict:
         """POST one file plus its form fields; shared by the chat media routes."""
 
         data, name, detected = read_source(payload, filename)
@@ -73,7 +84,7 @@ class ChatMixin(_SessionMixinBase):
         height: Optional[int] = None,
         spoiler: bool = False,
         silent: bool = False,
-    ) -> JsonDict:
+    ) -> MessageDict:
         """Send an attachment (``POST /chat/send-file``, multipart).
 
         The file travels in the ``file`` field; width/height, spoiler and
@@ -109,7 +120,7 @@ class ChatMixin(_SessionMixinBase):
         duration: Optional[int] = None,
         reply_to: Optional[Any] = None,
         client_message_id: Optional[str] = None,
-    ) -> JsonDict:
+    ) -> MessageDict:
         """Send a voice message (``POST /chat/send-voice``, multipart)."""
 
         # Only unnamed bytes need an invented name; a path keeps its extension.
@@ -143,7 +154,7 @@ class ChatMixin(_SessionMixinBase):
         duration: Optional[int] = None,
         reply_to: Optional[Any] = None,
         client_message_id: Optional[str] = None,
-    ) -> JsonDict:
+    ) -> MessageDict:
         """Send a round video note (``POST /chat/send-video-note``)."""
 
         if filename is None and isinstance(payload, (bytes, bytearray)):
@@ -165,7 +176,7 @@ class ChatMixin(_SessionMixinBase):
 
     def send_sticker(
         self, client_message_id: Optional[str] = None, **fields: Any
-    ) -> JsonDict:
+    ) -> MessageDict:
         """Send a sticker (``POST /chat/send-sticker``).
 
         The app forwards the sticker payload and adds a ``clientMessageId``,
@@ -182,7 +193,7 @@ class ChatMixin(_SessionMixinBase):
         )
         return data_of(self.transport.post("/chat/send-sticker", json_body=body))
 
-    def edit_message(self, message_id: str, new_text: str) -> JsonDict:
+    def edit_message(self, message_id: str, new_text: str) -> MessageDict:
         """Edit a message body (same ``PUT /chat/messages`` the web app uses)."""
 
         return self.transport.request_json(
@@ -191,12 +202,12 @@ class ChatMixin(_SessionMixinBase):
             json_body={"messageId": str(message_id), "newText": str(new_text)},
         )
 
-    def delete_message(self, message_id: str) -> JsonDict:
+    def delete_message(self, message_id: str) -> AckDict:
         """Delete one chat message (bot cleanup, TTL notices)."""
 
         return self.transport.delete(f"/chat/messages/{quote_segment(message_id)}")
 
-    def delete_message_for_me(self, message_ids: Any) -> JsonDict:
+    def delete_message_for_me(self, message_ids: Any) -> AckDict:
         """Hide messages from this account only (they stay for everyone else)."""
 
         return self.transport.post(
@@ -205,7 +216,7 @@ class ChatMixin(_SessionMixinBase):
 
     def forward_messages(
         self, message_ids: Any, target_room_id: str, **extra: Any
-    ) -> JsonDict:
+    ) -> AckDict:
         ids = _ids(message_ids)
         body = {"messageIds": ids, "targetRoomId": str(target_room_id)}
         body.update(extra)
@@ -213,13 +224,13 @@ class ChatMixin(_SessionMixinBase):
         body["targetRoomId"] = str(target_room_id)
         return self.transport.post("/chat/messages/forward", json_body=body)
 
-    def react(self, message_id: str, emoji: str) -> JsonDict:
+    def react(self, message_id: str, emoji: str) -> AckDict:
         return self.transport.post(
             f"/chat/messages/{quote_segment(message_id)}/reactions",
             json_body={"emoji": str(emoji)},
         )
 
-    def unreact(self, message_id: str) -> JsonDict:
+    def unreact(self, message_id: str) -> AckDict:
         """Remove your reaction with an **empty** body.
 
         The web client's ``removeReaction`` sends ``DELETE …/reactions`` with
@@ -248,7 +259,7 @@ class ChatMixin(_SessionMixinBase):
             )
         )
 
-    def seen_by(self, message_id: str, cursor: Optional[str] = None) -> JsonDict:
+    def seen_by(self, message_id: str, cursor: Optional[str] = None) -> AckDict:
         return data_of(
             self.transport.get(
                 f"/chat/seen-by/{quote_segment(message_id)}",
@@ -263,7 +274,7 @@ class ChatMixin(_SessionMixinBase):
         file_size: int,
         *,
         as_file: bool = False,
-    ) -> JsonDict:
+    ) -> UploadPresignDict:
         """Presign a chat attachment (``POST /chat/media/presign``)."""
 
         body: Dict[str, Any] = {
@@ -462,7 +473,7 @@ class ChatMixin(_SessionMixinBase):
 
     def presign_chat_thumbnail(
         self, filename: str, mime_type: str, file_size: int
-    ) -> JsonDict:
+    ) -> UploadPresignDict:
         """Presign a chat media thumbnail (``filename/mimeType/fileSize``)."""
 
         return data_of(
@@ -559,22 +570,24 @@ class ChatMixin(_SessionMixinBase):
 
     # -- stickers ----------------------------------------------------------
 
-    def stickers(self, page: int = 1, limit: int = 20) -> JsonDict:
+    def stickers(self, page: int = 1, limit: int = 20) -> StickerListDict:
         return data_of(
             self.transport.get("/chat/stickers", params={"page": page, "limit": limit})
         )
 
-    def frequent_stickers(self) -> JsonDict:
+    def frequent_stickers(self) -> StickerListDict:
         return data_of(self.transport.get("/chat/stickers/frequent"))
 
-    def popular_stickers(self, page: int = 1, limit: int = 20) -> JsonDict:
+    def popular_stickers(self, page: int = 1, limit: int = 20) -> StickerListDict:
         return data_of(
             self.transport.get(
                 "/chat/stickers/popular", params={"page": page, "limit": limit}
             )
         )
 
-    def search_stickers(self, query: str, page: int = 1, limit: int = 20) -> JsonDict:
+    def search_stickers(
+        self, query: str, page: int = 1, limit: int = 20
+    ) -> StickerListDict:
         return data_of(
             self.transport.get(
                 "/chat/stickers/search",
@@ -582,24 +595,24 @@ class ChatMixin(_SessionMixinBase):
             )
         )
 
-    def use_sticker(self, **fields: Any) -> JsonDict:
+    def use_sticker(self, **fields: Any) -> AckDict:
         """Record a sticker use; ``fields`` is the app's payload unchanged."""
 
         return data_of(self.transport.post("/chat/stickers/use", json_body=fields))
 
-    def save_sticker_url(self, url: str) -> JsonDict:
+    def save_sticker_url(self, url: str) -> AckDict:
         """Save a sticker from a URL (``{url}``)."""
 
         return data_of(
             self.transport.post("/chat/stickers/save-url", json_body={"url": url})
         )
 
-    def save_gif(self, gif_id: str) -> JsonDict:
+    def save_gif(self, gif_id: str) -> AckDict:
         return data_of(
             self.transport.post("/chat/gifs/saved", json_body={"gifId": str(gif_id)})
         )
 
-    def unsave_gif(self, gif_id: str) -> JsonDict:
+    def unsave_gif(self, gif_id: str) -> AckDict:
         return self.transport.delete(f"/chat/gifs/saved/{quote_segment(gif_id)}")
 
     def upload_gif(
@@ -629,7 +642,7 @@ class ChatMixin(_SessionMixinBase):
         temp_id: Optional[str] = None,
         caption: Optional[str] = None,
         client_message_id: Optional[str] = None,
-    ) -> JsonDict:
+    ) -> MessageDict:
         """Send a GIF with the app's optional reply/caption fields."""
 
         body: Dict[str, Any] = {
@@ -662,7 +675,7 @@ class ChatMixin(_SessionMixinBase):
     def gif_status(self) -> JsonDict:
         return data_of(self.transport.get("/chat/gifs/status"))
 
-    def trending_gifs(self, pos: Optional[str] = None, limit: int = 24) -> JsonDict:
+    def trending_gifs(self, pos: Optional[str] = None, limit: int = 24) -> GifListDict:
         return data_of(
             self.transport.get(
                 "/chat/gifs/trending",
@@ -672,7 +685,7 @@ class ChatMixin(_SessionMixinBase):
 
     def search_gifs(
         self, query: str, pos: Optional[str] = None, limit: int = 24
-    ) -> JsonDict:
+    ) -> GifListDict:
         return data_of(
             self.transport.get(
                 "/chat/gifs/search",
@@ -680,7 +693,7 @@ class ChatMixin(_SessionMixinBase):
             )
         )
 
-    def saved_gifs(self, offset: int = 0, limit: int = 100) -> JsonDict:
+    def saved_gifs(self, offset: int = 0, limit: int = 100) -> GifListDict:
         return data_of(
             self.transport.get(
                 "/chat/gifs/saved",
@@ -688,9 +701,9 @@ class ChatMixin(_SessionMixinBase):
             )
         )
 
-    def vote_poll(self, message_id: str, options: Any) -> JsonDict:
-        """Vote on a poll message; ``options`` is the selected option value
-        (or a list of values), sent in the app's ``{"options": [...]}`` body."""
+    def vote_poll(self, message_id: str, options: Any) -> PollVoteDict:
+        """Vote on a poll message; ``options`` is a zero-based option index
+        (or a list of indices), sent in the app's ``{"options": [...]}`` body."""
 
         if isinstance(options, (str, int)):
             options = [options]
@@ -699,13 +712,13 @@ class ChatMixin(_SessionMixinBase):
             json_body={"options": list(options)},
         )
 
-    def retract_poll_vote(self, message_id: str) -> JsonDict:
+    def retract_poll_vote(self, message_id: str) -> PollVoteDict:
         return self.transport.delete(f"/chat/polls/{quote_segment(message_id)}/vote")
 
-    def close_poll(self, message_id: str) -> JsonDict:
+    def close_poll(self, message_id: str) -> PollVoteDict:
         return self.transport.post(f"/chat/polls/{quote_segment(message_id)}/close")
 
-    def poll_states(self, message_ids: Any) -> JsonDict:
+    def poll_states(self, message_ids: Any) -> PollStatesDict:
         """Current tally for several poll messages in one request."""
 
         return data_of(
@@ -722,9 +735,10 @@ class ChatMixin(_SessionMixinBase):
     ) -> JsonDict:
         """Voters for a poll option.
 
-        Anonymous polls answer ``403 POLL_ANONYMOUS`` (the default when a
-        poll is created without ``anonymous: false``), so only non-anonymous
-        polls expose their voters.
+        ``option`` is the zero-based option index (as a string, matching the
+        app). Anonymous polls answer ``403 POLL_ANONYMOUS`` (the default when
+        a poll is created without ``anonymous: false``), so only
+        non-anonymous polls expose their voters.
         """
 
         return data_of(
@@ -736,24 +750,40 @@ class ChatMixin(_SessionMixinBase):
 
     # -- games (chess, xo, rps, connect4, memory) --------------------------
 
-    def invite_game(self, room_id: str, game_type: str = "chess") -> JsonDict:
-        """Send a game invitation card into a room."""
+    def invite_game(
+        self,
+        room_id: str,
+        game_type: str = "chess",
+        *,
+        time_control: Optional[Any] = None,
+    ) -> MessageDict:
+        """Send a game invitation card into a room (optional time control)."""
+
+        body: Dict[str, Any] = {"roomId": str(room_id), "gameType": str(game_type)}
+        if time_control is not None:
+            body["timeControl"] = time_control
+        return data_of(self.transport.post("/chat/games/invite", json_body=body))
+
+    def accept_game(self, message_id: str) -> GameActionDict:
+        """Accept an invitation, advertising the games this SDK supports."""
 
         return data_of(
             self.transport.post(
-                "/chat/games/invite",
-                json_body={"roomId": str(room_id), "gameType": str(game_type)},
+                f"/chat/games/{quote_segment(message_id)}/accept",
+                json_body={
+                    "supports": [
+                        "xo",
+                        "rps",
+                        "connect4",
+                        "memory",
+                        "chess",
+                        "chess-clock",
+                    ]
+                },
             )
         )
 
-    def accept_game(self, message_id: str) -> JsonDict:
-        return data_of(
-            self.transport.post(
-                f"/chat/games/{quote_segment(message_id)}/accept", json_body={}
-            )
-        )
-
-    def decline_game(self, message_id: str) -> JsonDict:
+    def decline_game(self, message_id: str) -> GameActionDict:
         """Decline an invite as the invited opponent (empty object body).
 
         The challenger cannot decline: the API answers ``403`` asking them to
@@ -767,7 +797,7 @@ class ChatMixin(_SessionMixinBase):
             )
         )
 
-    def game_move(self, message_id: str, move: Any) -> JsonDict:
+    def game_move(self, message_id: str, move: Any) -> GameActionDict:
         """Play a move; ``move`` is the game-specific object the app sends.
 
         Shapes the app sends: xo ``{"cell": n}``, connect4 ``{"col": n}``,
@@ -784,7 +814,7 @@ class ChatMixin(_SessionMixinBase):
             )
         )
 
-    def resign_game(self, message_id: str) -> JsonDict:
+    def resign_game(self, message_id: str) -> GameActionDict:
         """Resign a game; the REST fallback posts an empty object."""
 
         return data_of(
@@ -794,7 +824,7 @@ class ChatMixin(_SessionMixinBase):
             )
         )
 
-    def game(self, message_id: str) -> JsonDict:
+    def game(self, message_id: str) -> GameActionDict:
         """Current board/state for a game message."""
 
         return data_of(self.transport.get(f"/chat/games/{quote_segment(message_id)}"))

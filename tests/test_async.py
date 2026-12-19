@@ -196,6 +196,108 @@ def test_async_session_common_methods_use_native_transport():
     assert "/chat/rooms/room_1/init" in fake.calls[-1]["url"]
 
 
+def test_async_session_remaining_common_methods_use_native_transport():
+    fake = AsyncFakeClient(
+        [
+            AsyncFakeResponse(200, {"data": [{"emoji": "x"}]}),
+            AsyncFakeResponse(200, {"data": {"_id": "mfile"}}),
+            AsyncFakeResponse(200, {"data": {"_id": "mvoice"}}),
+            AsyncFakeResponse(200, {"data": {"_id": "mnote"}}),
+            AsyncFakeResponse(200, {"data": {"ok": True}}),
+            AsyncFakeResponse(200, {"ok": True}),
+            AsyncFakeResponse(200, {"data": [{"_id": "s1"}]}),
+            AsyncFakeResponse(200, {"ok": True}),
+            AsyncFakeResponse(200, {"ok": True}),
+            AsyncFakeResponse(200, {"ok": True}),
+            AsyncFakeResponse(200, {"data": {"displayName": "x"}}),
+            AsyncFakeResponse(200, {"data": {"count": 1}}),
+        ]
+    )
+    client = AsyncSessionClient(token="tok", client=fake, sync_client=FakeSyncSession())
+
+    assert run(client.reactions("m1", emoji="x")) == [{"emoji": "x"}]
+    assert "/chat/messages/m1/reactions" in fake.calls[-1]["url"]
+
+    assert run(
+        client.send_file(b"abc", room_id="r1", filename="a.txt", description="hi")
+    ) == {"_id": "mfile"}
+    call = fake.calls[-1]
+    assert call["method"] == "POST"
+    assert call["url"].endswith("/chat/send-file")
+    assert "content" not in call
+    assert call["files"]["file"] == ("a.txt", b"abc", "text/plain")
+    assert call["data"]["roomId"] == "r1"
+    assert call["data"]["description"] == "hi"
+
+    assert run(client.send_voice(b"voice", room_id="r1")) == {"_id": "mvoice"}
+    call = fake.calls[-1]
+    assert call["url"].endswith("/chat/send-voice")
+    assert call["files"]["file"] == ("voice-message.webm", b"voice", "audio/webm")
+    assert call["data"]["roomId"] == "r1"
+    assert call["data"]["clientMessageId"]
+
+    assert run(client.send_video_note(b"note", room_id="r1")) == {"_id": "mnote"}
+    call = fake.calls[-1]
+    assert call["url"].endswith("/chat/send-video-note")
+    assert call["files"]["file"] == ("video-note.webm", b"note", "video/webm")
+
+    assert run(client.upload_room_avatar("r1", b"img", filename="a.png")) == {
+        "ok": True
+    }
+    call = fake.calls[-1]
+    assert call["method"] == "PUT"
+    assert call["url"].endswith("/chat/rooms/r1/avatar")
+    assert call["files"]["avatar"][1] == b"img"
+    assert "content" not in call
+
+    assert run(client.like_file("f1")) == {"ok": True}
+    assert fake.calls[-1]["url"].endswith("/files/f1/like")
+
+    assert run(client.stories()) == [{"_id": "s1"}]
+    assert fake.calls[-1]["url"].endswith("/files/stories")
+
+    assert run(client.ban_user("r1", "u1")) == {"ok": True}
+    assert fake.calls[-1]["method"] == "POST"
+    assert "/chat/rooms/r1" in fake.calls[-1]["url"]
+
+    assert run(client.set_room_music("r1", "song1")) == {"ok": True}
+    assert fake.calls[-1]["method"] == "PUT"
+    assert fake.calls[-1]["url"].endswith("/chat/rooms/r1/music")
+    assert json.loads(fake.calls[-1]["content"]) == {"fileId": "song1"}
+
+    assert run(client.block_user("u1")) == {"ok": True}
+    assert fake.calls[-1]["method"] == "POST"
+    assert fake.calls[-1]["url"].endswith("/user/u1/block")
+    assert json.loads(fake.calls[-1]["content"]) == {"block": True}
+
+    assert run(client.set_chat_display_name("x")) == {"displayName": "x"}
+    assert fake.calls[-1]["url"].endswith("/chat/profile/display-name")
+
+    assert run(client.scheduled_counts()) == {"count": 1}
+    assert fake.calls[-1]["url"].endswith("/chat/scheduled/counts")
+
+    reg_fake = AsyncFakeClient(
+        [AsyncFakeResponse(200, {"token": "reg-token", "user": {"userId": "7"}})]
+    )
+    reg_client = AsyncSessionClient(token="old", client=reg_fake)
+    assert (
+        run(reg_client.register("alice", "pw", cap_token="cap", referral_code="ref"))[
+            "token"
+        ]
+        == "reg-token"
+    )
+    assert reg_client.token == "reg-token"
+    call = reg_fake.calls[-1]
+    assert call["url"].endswith("/auth/register")
+    assert "Authorization" not in call["headers"]
+    assert json.loads(call["content"]) == {
+        "displayName": "alice",
+        "password": "pw",
+        "referralCode": "ref",
+        "capToken": "cap",
+    }
+
+
 def test_async_session_iter_messages_paginates():
     fake = AsyncFakeClient(
         [
@@ -295,21 +397,6 @@ def test_async_dev_resources_use_native_transport():
         ]
     )
     api = AsyncDevClient("vsk_live_id_secret", client=fake)
-
-    def broken_resource():
-        class Broken:
-            def __getattr__(self, name):
-                raise AssertionError(f"sync fallback used: {name}")
-
-        return Broken()
-
-    api.search._resource = broken_resource()
-    api.vasls._resource = broken_resource()
-    api.music._resource = broken_resource()
-    api.users._resource = broken_resource()
-    api.chat._resource = broken_resource()
-    api.uploads._resource = broken_resource()
-    api.notifications._resource = broken_resource()
 
     assert run(api.vasls.feed(limit=1)) == [{"id": 1}]
     assert "/feed" in fake.calls[-1]["url"] and fake.calls[-1]["method"] == "GET"
@@ -755,6 +842,7 @@ def test_put_object_async_streams_chunks_with_real_progress():
     assert progress[-1] == (6, 6)
     assert fake.put_calls[0]["content"] == b"abcdef"
     assert fake.put_calls[0]["headers"]["Content-Length"] == "6"
+    assert fake.put_calls[0]["timeout"] == 120.0
 
 
 def test_async_session_upload_streams_file_and_retries(tmp_path):

@@ -115,3 +115,68 @@ def test_async_realtime_live_connect():
             assert rt.sid, "connect must assign a socket id"
 
     asyncio.run(run())
+
+
+def test_session_rooms_and_messages_read_only(session_client):
+    """Read-only contract check for rooms list and room messages shape."""
+
+    rooms = session_client.my_rooms(limit=5)
+    assert isinstance(rooms, list), "my_rooms must return a list"
+    for room in rooms[:3]:
+        assert isinstance(room, dict), "room item must be a JSON object"
+        assert any(key in room for key in ("roomId", "_id", "id", "name", "title")), (
+            "room lost its identity fields"
+        )
+    if not rooms:
+        return
+    room = rooms[0]
+    room_id = str(room.get("roomId") or room.get("_id") or room.get("id"))
+    messages = session_client.room_messages(room_id, limit=5)
+    assert isinstance(messages, list), "room messages must return a list"
+    for message in messages[:3]:
+        assert isinstance(message, dict), "message item must be a JSON object"
+        assert any(
+            key in message for key in ("_id", "id", "content", "messageType", "roomId")
+        ), "message lost its fields"
+    public = session_client.public_rooms(limit=3)
+    assert isinstance(public, list), "public rooms must return a list"
+
+
+def test_session_music_search_read_only(session_client):
+    """Read-only contract check for music search result fields."""
+
+    results = session_client.music_search("a", limit=3)
+    assert isinstance(results, list), "music search must return a list"
+    for track in results[:3]:
+        assert isinstance(track, dict), "track item must be a JSON object"
+        assert any(
+            key in track
+            for key in ("_id", "id", "name", "title", "audioMetadata", "filename")
+        ), "track lost its identity fields"
+
+
+def test_async_session_rooms_music_and_messages_read_only():
+    """Read-only async path for rooms, messages iterator and music search."""
+
+    pytest.importorskip("httpx")
+    token = _env("VASL_LIVE_TOKEN", "VASL_TOKEN")
+
+    async def run():
+        async with AsyncSessionClient(token, retries=1, min_interval=0.5) as client:
+            rooms = await client.my_rooms(limit=5)
+            assert isinstance(rooms, list), "async my_rooms must return a list"
+            tracks = await client.music_search("a", limit=3)
+            assert isinstance(tracks, list), "async music search must return a list"
+            if not rooms:
+                return
+            first = rooms[0]
+            room_id = str(first.get("roomId") or first.get("_id") or first.get("id"))
+            messages = await client.room_messages(room_id, limit=5)
+            assert isinstance(messages, list)
+            streamed = []
+            async for message in client.iter_messages(room_id, limit=5, max_pages=1):
+                streamed.append(message)
+            assert isinstance(streamed, list)
+            assert all(isinstance(item, dict) for item in streamed)
+
+    asyncio.run(run())
