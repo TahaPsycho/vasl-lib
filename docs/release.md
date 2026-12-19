@@ -39,24 +39,19 @@ git push origin vX.Y.Z
 
 - [ ] Working tree is clean and the tag matches `X.Y.Z`.
 
-## 4. Configure PyPI Trusted Publisher
+## 4. Configure the PyPI token secret
 
-On PyPI, open the project (`vasl-lib`) → **Publishing** → add a
-**Trusted Publisher** (for a new project, use **Pending Publisher**):
+The publish workflow authenticates with a PyPI API token, stored as a GitHub
+secret (no Trusted Publisher is needed):
 
-| Field | Value |
-|:---|:---|
-| Publisher | GitHub |
-| Owner | `TahaPsycho` |
-| Repository | `vasl-lib` |
-| Workflow name | `publish.yml` |
-| Environment name | `pypi` |
+- [ ] On PyPI: **Account settings → API tokens → Add API token**. Scope it to
+      the project `vasl-lib` (or use an account token for the first upload).
+- [ ] In GitHub: **Settings → Secrets and variables → Actions → New repository
+      secret**. Name it `PYPI_API_TOKEN` and paste the token.
+- [ ] Optional: **Settings → Environments** → create the `pypi` environment.
+      If you use it, add the secret there or keep it at repository level.
 
-- [ ] In GitHub: **Settings → Environments** → create the `pypi` environment.
-- [ ] In GitHub: **Settings → Actions → General** → workflow permissions can
-      stay read-only; the publish job requests `id-token: write` itself.
-
-No PyPI API token or password is stored in GitHub.
+The token starts with `pypi-`. Never commit it or paste it into an issue.
 
 ## 5. Enable GitHub Pages
 
@@ -70,7 +65,7 @@ No PyPI API token or password is stored in GitHub.
 - [ ] **Releases → Draft a new release** → choose tag `vX.Y.Z`.
 - [ ] Title `vX.Y.Z`; paste the `CHANGELOG.md` section as the notes.
 - [ ] Click **Publish release**. This starts `publish.yml`; the **Publish to
-      PyPI** job uses the Trusted Publisher and needs no secrets.
+      PyPI** job uses the `PYPI_API_TOKEN` secret.
 - [ ] Check the workflow run: tests pass, build succeeds, `twine check`
       succeeds, the `publish` job uploads the distributions.
 - [ ] Verify: `pip install -U vasl-lib`, the PyPI page shows `X.Y.Z`, and the

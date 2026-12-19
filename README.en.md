@@ -502,7 +502,7 @@ On the developer API the contract is now snake_case: presign takes `mime_type`/`
 - **Resilient uploads:** retrying storage PUT, `progress(sent, total)` callback and `retries=` on both clients' upload methods.
 - **Better CLI:** `upload`, `download`, `messages`, `logout` and `rooms --all`; tokens stored in the system keyring with the 0600 file fallback.
 - **Type checking:** `mypy` config and a CI/publish step check the `vasl` package with `check_untyped_defs = true`.
-- **Release and docs:** PyPI Trusted Publishing workflow, MkDocs + mkdocstrings site on GitHub Pages, changelog and a single version source (`0.3.0`).
+- **Release and docs:** PyPI publish workflow (token stored in GitHub Secrets), MkDocs + mkdocstrings site on GitHub Pages, changelog and a single version source (`0.3.0`).
 
 ## What's new in 0.2.0
 

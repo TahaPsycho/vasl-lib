@@ -502,7 +502,7 @@ result = client.upload(
 - **آپلود مقاوم‌تر:** retry برای `PUT`، callback پیشرفت `progress(sent, total)` و پارامتر `retries=` در آپلود هر دو کلاینت.
 - **CLI بهتر:** دستورهای `upload`، `download`، `messages`، `logout` و `rooms --all`؛ توکن در keyring سیستم با fallback فایل `0600`.
 - **بررسی تایپ:** پیکربندی `mypy` و مرحلهٔ CI/انتشار تایپ‌های پکیج `vasl` را با `check_untyped_defs = true` بررسی می‌کند.
-- **انتشار و مستندات:** workflow انتشار PyPI با Trusted Publishing، سایت MkDocs با mkdocstrings روی GitHub Pages، changelog و نسخه‌بندی واحد (`0.3.0`).
+- **انتشار و مستندات:** workflow انتشار PyPI با توکن در GitHub Secrets، سایت MkDocs با mkdocstrings روی GitHub Pages، changelog و نسخه‌بندی واحد (`0.3.0`).
 
 ## تازه‌های ۰.۲.۰
 
